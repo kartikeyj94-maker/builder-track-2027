@@ -82,11 +82,77 @@ Git, GitHub and project documentation.
 - CRM data validation using synthetic customer records.
 - Git version control and remote synchronisation.
 
-## Next
+## Week 3 — Python Testing, ICP Scoring & GTM Automation
 
-- Automated testing with pytest.
-- Configurable ICP and lead scoring.
-- Portfolio-level customer reporting.
-- HubSpot API integration.
-- Clay enrichment and GTM automation.
-- AI-powered workflows and cloud deployment.
+### Project: Configurable ICP Scoring Engine
+
+Built a Python-based lead qualification system that scores B2B SaaS companies against configurable ICP criteria.
+
+**What works:**
+- JSON-configurable scoring based on employee count, industry, geography and buying signals.
+- Automated scores from 0–100 with High, Medium and Low lead classifications.
+- CSV export for importing qualified company records into HubSpot.
+- 15 pytest tests covering scoring logic, qualification thresholds and boundary conditions.
+- GitHub Actions CI that automatically executes tests after pushes and pull requests.
+
+**Testing and CI:**
+- Created a GitHub Actions workflow using Python 3.13 and pytest.
+- Deliberately introduced a failing test and verified that CI detected it.
+- Corrected the test and restored the pipeline to green.
+- Updated GitHub Actions dependencies for Node.js 24 compatibility.
+
+### HubSpot CRM Lab
+
+Configured a fictional lead qualification and review process in HubSpot.
+
+- Created custom company properties for ICP Score, Lead Priority and ICP Review Status.
+- Imported three synthetic companies with Python-generated scores.
+- Configured priority views and a review task.
+- Tested manual ownership and lead-review filtering.
+- Documented qualification criteria, handoff rules and outbound safeguards.
+
+*CRM imports and ownership changes were manual; direct API integration is not yet implemented.*
+
+### Clay Research & Qualification Lab
+
+Researched 20 public companies using Clay and Claygent.
+
+- Structured company research and source URLs.
+- Applied research quality checks and a 100-point ICP scoring model.
+- Used manual-review rules for missing or conflicting data.
+- Explored firmographic enrichment and research quality controls.
+
+*Clay and HubSpot are not yet connected through an automated end-to-end integration.*
+
+## Week 4 — File Handling, CRM Governance & Independent Development
+
+**Status: In progress**
+
+### Python Customer Status Tracker
+
+Built a Python practice program that:
+- Reads customer records from text files.
+- Accepts filenames through command-line arguments.
+- Identifies and skips malformed records.
+- Counts completed customers and calculates completion percentages.
+- Handles missing files and avoids division-by-zero errors.
+
+**Test scenario:** Three fictional customers, two completed, resulting in a 66.67% completion rate.
+
+### HubSpot CRM Governance SOP
+
+Documented a governance framework covering:
+- Required CRM properties and data quality.
+- Lifecycle stage entry and exit criteria.
+- Sales ownership and follow-up expectations.
+- Duplicate prevention and manual exception review.
+
+## Next Milestones
+
+- Improve independent Python development and debugging.
+- Learn regular expressions and object-oriented programming.
+- Refactor existing Python scripts and practise Git branches.
+- Build and test HubSpot API read/write operations using fictional records.
+- Connect Clay research, Python scoring and HubSpot through supported integrations.
+- Add robust logging, validation and error handling.
+- Develop a documented, demonstrable end-to-end GTM automation project.
