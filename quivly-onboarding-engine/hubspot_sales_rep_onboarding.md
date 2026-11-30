@@ -1,11 +1,11 @@
 # Quivly AI — HubSpot Sales Rep Onboarding Guide
 
-Version: 1.0
-Company: Quivly AI (fictional B2B SaaS company)
-Platform: HubSpot CRM
-Audience: New Sales Development Representatives (SDRs) and Account Executives (AEs)
-Owner: Revenue Operations
-Training format: Self-study and a 15-minute practical exercise
+> **Version:** 1.0  
+> **Company:** Quivly AI (fictional B2B SaaS company)  
+> **Platform:** HubSpot CRM  
+> **Audience:** New Sales Development Representatives (SDRs) and Account Executives (AEs)  
+> **Owner:** Revenue Operations  
+> **Training:** Self-study and a 15-minute practical exercise
 
 ---
 
@@ -91,15 +91,11 @@ Lifecycle stages should reflect verified customer information and commercial pro
 
 **Current CRM record:**
 
-**Lifecycle stage:** SQL
-
-**Discovery:** Completed
-
-**Business need:** Confirmed
-
-**Owner:** Unassigned
-
-**Next activity:** Missing
+- **Lifecycle stage:** SQL
+- **Discovery:** Completed
+- **Business need:** Confirmed
+- **Owner:** Unassigned
+- **Next activity:** Missing
 
 **Required action:**
 
@@ -164,17 +160,12 @@ All examples use fictional customer data.
 
 **CRM information:**
 
-**Industry:** B2B SaaS
-
-**Employees:** 120
-
-**Country:** United States
-
-**Activity:** Requested a product demo
-
-**Discovery:** Not yet completed
-
-**Owner:** Assigned
+- **Industry:** B2B SaaS
+- **Employees:** 120
+- **Country:** United States
+- **Activity:** Requested a product demo
+- **Discovery:** Not yet completed
+- **Owner:** Assigned
 
 **Expected assessment:**
 
@@ -188,15 +179,11 @@ All examples use fictional customer data.
 
 **CRM information:**
 
-**Business need:** Confirmed
-
-**Discovery:** Completed
-
-**Lifecycle stage:** SQL
-
-**Owner:** Unassigned
-
-**Next activity:** Missing
+- **Business need:** Confirmed
+- **Discovery:** Completed
+- **Lifecycle stage:** SQL
+- **Owner:** Unassigned
+- **Next activity:** Missing
 
 **Expected assessment:**
 
@@ -210,13 +197,10 @@ All examples use fictional customer data.
 
 **CRM information:**
 
-New prospect
-
-**Email address:** Missing
-
-**Company records:** Two possible duplicates
-
-**Qualification evidence:** Not available
+- New prospect
+- **Email address:** Missing
+- **Company records:** Two possible duplicates
+- **Qualification evidence:** Not available
 
 **Expected assessment:**
 
@@ -285,6 +269,8 @@ After completing this guide and practical exercise, a sales representative shoul
 4. Identify common data-quality problems.
 5. Follow the Quivly AI CRM governance process.
 6. Explain and document CRM decisions accurately.
+
+---
 
 **Document status:** Training guide and proposed practical assessment for the fictional Quivly AI environment.
 
