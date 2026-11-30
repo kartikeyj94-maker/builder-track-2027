@@ -1,4 +1,4 @@
-# Quivly AI — CRM Governance SOP
+#AI — CRM Governance SOP
 
 **Version:** 1.0  
 **Scope:** Fictional B2B SaaS sales team  
