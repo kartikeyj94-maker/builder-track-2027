@@ -12,10 +12,17 @@ with open(config_path, "r") as file:
 # 1. Score company size (maximum 30 points)
 
 def score_company_size(employees):
+    if type(employees) is not int:
+        raise ValueError("Employee count must be an integer")
+
+    if employees < 0:
+        raise ValueError("Employee count cannot be negative")
+
     rules = CONFIG["company_size"]
 
     if rules["min_employees"] <= employees <= rules["max_employees"]:
         return rules["points"]
+
     return 0
 
 

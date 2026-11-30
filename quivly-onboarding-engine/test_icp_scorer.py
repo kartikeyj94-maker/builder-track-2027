@@ -1,3 +1,4 @@
+import pytest
 from icp_scorer import score_company_size, score_industry,  score_geography, score_buying_signal, calculate_icp_score, classify_lead
 
 def test_minimum_company_size():
@@ -53,3 +54,27 @@ def test_medium_priority_boundary():
 
 def test_low_priority_boundary():
     assert classify_lead(49) == "Low"
+
+def test_negative_employee_count():
+    with pytest.raises(ValueError):
+        score_company_size(-50)
+
+
+def test_missing_employee_count():
+    with pytest.raises(ValueError):
+        score_company_size(None)
+
+
+def test_string_employee_count():
+    with pytest.raises(ValueError):
+        score_company_size("120")
+
+
+def test_boolean_employee_count():
+    with pytest.raises(ValueError):
+        score_company_size(True)
+
+
+def test_decimal_employee_count():
+    with pytest.raises(ValueError):
+        score_company_size(120.5)
