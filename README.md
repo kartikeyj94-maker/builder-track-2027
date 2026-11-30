@@ -147,6 +147,11 @@ Documented a governance framework covering:
 - Sales ownership and follow-up expectations.
 - Duplicate prevention and manual exception review.
 
+
+## November 2026 — Signal-Based GTM Engineering
+
+Built an independent Proofline-inspired GTM prototype using Claygent, structured JSON, deterministic JavaScript scoring and AI-assisted outreach. Tested five accounts, identified two high-priority accounts and generated two unsent email drafts. Designed a proposed 30-account activation experiment. See the [project, prompts, scoring logic and limitations](./proofline-gtm-engine).
+
 ## Next Milestones
 
 - Improve independent Python development and debugging.
