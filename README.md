@@ -1,5 +1,13 @@
 # Builder Track 2027
 
+## Featured project — AI-Powered Signal-Based GTM Engine
+
+Built an independent Proofline-inspired GTM prototype using Claygent, structured JSON, deterministic JavaScript scoring and AI-assisted outreach. Tested five accounts, identified two high-priority accounts and generated two unsent email drafts. Designed a proposed 30-account activation experiment. See the [project, prompts, scoring logic and limitations](./proofline-gtm-engine).
+
+**Validation (30 November 2026):** 30 Python tests passed across the Quivly project; all standalone JavaScript scoring and priority assertions passed locally.
+
+[Explore the featured project](./proofline-gtm-engine)
+
 ## Week 1 — Python Foundations
 
 My first four programs:
@@ -92,7 +100,7 @@ Built a Python-based lead qualification system that scores B2B SaaS companies ag
 - JSON-configurable scoring based on employee count, industry, geography and buying signals.
 - Automated scores from 0–100 with High, Medium and Low lead classifications.
 - CSV export for importing qualified company records into HubSpot.
-- 15 pytest tests covering scoring logic, qualification thresholds and boundary conditions.
+- 20 pytest tests covering scoring logic, qualification thresholds, boundary conditions and invalid employee-count inputs.
 - GitHub Actions CI that automatically executes tests after pushes and pull requests.
 
 **Testing and CI:**
@@ -137,20 +145,15 @@ Built a Python practice program that:
 - Counts completed customers and calculates completion percentages.
 - Handles missing files and avoids division-by-zero errors.
 
-**Test scenario:** Three fictional customers, two completed, resulting in a 66.67% completion rate.
+**Test scenario:** Three fictional customers, two completed, resulting in a 66.67% completion rate. Practice scripts and datasets are currently local and not yet published.
 
 ### HubSpot CRM Governance SOP
 
-Documented a governance framework covering:
+[Documented a governance framework](./quivly-onboarding-engine/hubspot_crm_governance_sop.md) covering:
 - Required CRM properties and data quality.
 - Lifecycle stage entry and exit criteria.
 - Sales ownership and follow-up expectations.
 - Duplicate prevention and manual exception review.
-
-
-## November 2026 — Signal-Based GTM Engineering
-
-Built an independent Proofline-inspired GTM prototype using Claygent, structured JSON, deterministic JavaScript scoring and AI-assisted outreach. Tested five accounts, identified two high-priority accounts and generated two unsent email drafts. Designed a proposed 30-account activation experiment. See the [project, prompts, scoring logic and limitations](./proofline-gtm-engine).
 
 ## Next Milestones
 
