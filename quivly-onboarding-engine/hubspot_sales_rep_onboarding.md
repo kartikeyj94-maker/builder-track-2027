@@ -1,4 +1,4 @@
-# Quivly AI — HubSpot Sales Rep Onboarding Guide
+# HubSpot Sales Rep Onboarding Guide
 
 > **Version:** 1.0  
 > **Company:** Quivly AI (fictional B2B SaaS company)  
