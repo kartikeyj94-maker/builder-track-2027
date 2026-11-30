@@ -1,0 +1,429 @@
+{
+  "type": "object",
+  "properties": {
+    "companyIdentity": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        },
+        "identityConfirmed": {
+          "type": "boolean"
+        },
+        "identityEvidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sourceUrl": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sourceUrl",
+              "evidence"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "name",
+        "domain",
+        "identityConfirmed",
+        "identityEvidence"
+      ],
+      "additionalProperties": false
+    },
+    "companyProfile": {
+      "type": "object",
+      "properties": {
+        "isB2BSaasOrSoftware": {
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "suggestive",
+            "not found",
+            "contradictory"
+          ]
+        },
+        "employeeRangeFit": {
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "suggestive",
+            "not found",
+            "contradictory"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sourceUrl": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sourceUrl",
+              "evidence"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "isB2BSaasOrSoftware",
+        "employeeRangeFit",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "technicalSignals": {
+      "type": "object",
+      "properties": {
+        "githubUsage": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "confirmed",
+                "suggestive",
+                "not found",
+                "contradictory"
+              ]
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sourceUrl": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sourceUrl",
+                  "evidence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ],
+          "additionalProperties": false
+        },
+        "cloudInfrastructure": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "confirmed",
+                "suggestive",
+                "not found",
+                "contradictory"
+              ]
+            },
+            "providers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sourceUrl": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sourceUrl",
+                  "evidence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "providers",
+            "evidence"
+          ],
+          "additionalProperties": false
+        },
+        "infrastructureAsCode": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "confirmed",
+                "suggestive",
+                "not found",
+                "contradictory"
+              ]
+            },
+            "technologies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sourceUrl": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sourceUrl",
+                  "evidence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "technologies",
+            "evidence"
+          ],
+          "additionalProperties": false
+        },
+        "kubernetes": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "confirmed",
+                "suggestive",
+                "not found",
+                "contradictory"
+              ]
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sourceUrl": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sourceUrl",
+                  "evidence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ],
+          "additionalProperties": false
+        },
+        "deploymentAutomation": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "confirmed",
+                "suggestive",
+                "not found",
+                "contradictory"
+              ]
+            },
+            "technologies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sourceUrl": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sourceUrl",
+                  "evidence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "technologies",
+            "evidence"
+          ],
+          "additionalProperties": false
+        },
+        "devopsPlatformOrSreInvestment": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "confirmed",
+                "suggestive",
+                "not found",
+                "contradictory"
+              ]
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sourceUrl": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sourceUrl",
+                  "evidence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "githubUsage",
+        "cloudInfrastructure",
+        "infrastructureAsCode",
+        "kubernetes",
+        "deploymentAutomation",
+        "devopsPlatformOrSreInvestment"
+      ],
+      "additionalProperties": false
+    },
+    "relevantDecisionMakers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fullName",
+          "title",
+          "sourceUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "qualification": {
+      "type": "object",
+      "properties": {
+        "fit": {
+          "type": "string",
+          "enum": [
+            "strongFit",
+            "moderateFit",
+            "weakFit",
+            "disqualified"
+          ]
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "prooflineUseCase": {
+          "type": "string"
+        },
+        "evidenceGaps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "fit",
+        "confidence",
+        "rationale",
+        "prooflineUseCase",
+        "evidenceGaps"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "companyIdentity",
+    "companyProfile",
+    "technicalSignals",
+    "relevantDecisionMakers",
+    "qualification"
+  ],
+  "additionalProperties": false
+}
