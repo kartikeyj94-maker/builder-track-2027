@@ -2,8 +2,6 @@
 
 [![Python and JavaScript Tests](https://github.com/kartikeyj94-maker/builder-track-2027/actions/workflows/python-tests.yml/badge.svg?branch=main)](https://github.com/kartikeyj94-maker/builder-track-2027/actions/workflows/python-tests.yml)
 
-[![Python & JavaScript tests](https://github.com/kartikeyj94-maker/builder-track-2027/actions/workflows/python-tests.yml/badge.svg)](https://github.com/kartikeyj94-maker/builder-track-2027/actions/workflows/python-tests.yml)
-
 I'm a commercial and revenue-operations professional learning to build reliable Python, API and AI-assisted GTM systems. This public repository includes **independent prototypes and synthetic datasets** alongside a structured learning log. It is not a client-delivery or production-deployment portfolio.
 
 ## Start here — three technical projects
