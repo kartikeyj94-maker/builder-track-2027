@@ -16,15 +16,14 @@ I'm a commercial and revenue-operations professional learning to build reliable 
 
 ```bash
 python3 -m pip install pytest
-cd icp-scoring-engine && python3 -m pytest -q
-cd ../customer-onboarding-engine && python3 -m pytest test_portfolio.py -q
+(cd icp-scoring-engine && python3 -m pytest -q)
+(cd customer-onboarding-engine && python3 -m pytest test_portfolio.py -q)
 ```
 
 **Run the standalone signal scoring test:**
 
 ```bash
-cd signal-gtm-engine
-node scoring_logic.test.js
+(cd signal-gtm-engine && node scoring_logic.test.js)
 ```
 
 ## Learning journey
