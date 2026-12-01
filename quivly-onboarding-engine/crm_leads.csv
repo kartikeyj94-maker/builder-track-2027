@@ -1,0 +1,6 @@
+company,owner,email,followup
+NovaCloud,Alex,sales@novacloud.example,True
+Orbit AI,Sam,hello@orbit.example,False
+Apex Analytics,,team@apex.example,False
+DataFlow AI,Alex,,True
+BrightTech,,,True
