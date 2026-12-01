@@ -32,7 +32,7 @@ print("NovaCloud needs attention:", lead1.needs_attention())
 print("Apex Analytics needs attention:", lead2.needs_attention())
 print("BrightTech needs attention:", lead3.needs_attention())
 
-leads = []
+leads = [lead1, lead2, lead3]
 
 for lead in leads:
     if lead.needs_attention():
