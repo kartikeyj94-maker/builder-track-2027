@@ -42,11 +42,11 @@ node scoring_logic.test.js
 | [growth_experiment.md](growth_experiment.md) | Proposed pilot and measurement plan |
 | [screenshots](screenshots/README.md) | Evidence inventory and publication notes |
 
-**Local validation (30 November 2026):** All JavaScript scoring and priority assertions passed. The wider Quivly Python suite also passed all 30 tests. These were local executions, not a claim of JavaScript CI coverage.
+**Local validation (30 November 2026):** All JavaScript scoring and priority assertions passed. A separate Python portfolio suite was also locally tested at that time; see the current GitHub Actions workflow for automated coverage. These were local executions, not a claim of JavaScript CI coverage.
 
 ## Product testing
 
-[Pull request #7](https://github.com/kartikeyj94-maker/builder-track-2027/pull/7) adds employee-count validation and five regression tests to the separate Python ICP scorer. Twenty pytest tests passed in that project. Proofline completed a code review with no findings; cloud infrastructure was not connected, so this was not evidence of production deployment safety.
+[Pull request #7](https://github.com/kartikeyj94-maker/builder-track-2027/pull/7) adds employee-count validation and five regression tests to the separate Python ICP scorer. Twenty pytest tests passed in that project. A Proofline-related code review reported no findings; cloud infrastructure was not connected, so this was not evidence of production deployment safety.
 
 ## Limitations
 

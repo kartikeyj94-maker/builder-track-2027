@@ -1,166 +1,46 @@
-# Builder Track 2027
+# Builder Track 2027 — GTM & RevOps Engineering Portfolio
 
-## Featured project — AI-Powered Signal-Based GTM Engine
+[![Python & JavaScript tests](https://github.com/kartikeyj94-maker/builder-track-2027/actions/workflows/python-tests.yml/badge.svg)](https://github.com/kartikeyj94-maker/builder-track-2027/actions/workflows/python-tests.yml)
 
-Built an independent Proofline-inspired GTM prototype using Claygent, structured JSON, deterministic JavaScript scoring and AI-assisted outreach. Tested five accounts, identified two high-priority accounts and generated two unsent email drafts. Designed a proposed 30-account activation experiment. See the [project, prompts, scoring logic and limitations](./proofline-gtm-engine).
+I'm a commercial and revenue-operations professional learning to build reliable Python, API and AI-assisted GTM systems. This public repository includes **independent prototypes and synthetic datasets** alongside a structured learning log. It is not a client-delivery or production-deployment portfolio.
 
-**Validation (30 November 2026):** 30 Python tests passed across the Quivly project; all standalone JavaScript scoring and priority assertions passed locally.
+## Start here — three technical projects
 
-[Explore the featured project](./proofline-gtm-engine)
+| Project | What it solves | Evidence |
+| --- | --- | --- |
+| **[ICP Scoring Engine](./icp-scoring-engine/)** | Configurable 0–100 lead scoring, priority classification, CSV export | [Python code](./icp-scoring-engine/icp_scorer.py) · [20 pytest test functions](./icp-scoring-engine/test_icp_scorer.py) |
+| **[Customer Onboarding & CRM Health](./customer-onboarding-engine/)** | Tracks onboarding milestones; audits CRM ownership, follow-ups and mandatory fields | [Portfolio engine](./customer-onboarding-engine/portfolio_engine.py) · [CRM dashboard](./customer-onboarding-engine/crm_health_dashboard.py) · [7 portfolio tests](./customer-onboarding-engine/test_portfolio.py) |
+| **[Signal-Based GTM Prototype](./signal-gtm-engine/)** | Claygent research → structured qualification → deterministic JS scoring → draft outreach | [Prototype evidence](./signal-gtm-engine/README.md) · [scoring tests](./signal-gtm-engine/scoring_logic.test.js) |
 
-## Week 1 — Python Foundations
+**Run the Python tests:**
 
-My first four programs:
+```bash
+python3 -m pip install pytest
+cd icp-scoring-engine && python3 -m pytest -q
+cd ../customer-onboarding-engine && python3 -m pytest test_portfolio.py -q
+```
 
-- **hello.py** — Collects a name and city.
-- **tip_calculator.py** — Calculates a restaurant tip.
-- **unit_converter.py** — Converts Celsius to Fahrenheit.
-- **string_cleaner.py** — Cleans company names.
+**Run the standalone signal scoring test:**
 
-## Week 2 — Python CSV & RevOps Automation
+```bash
+cd signal-gtm-engine
+node scoring_logic.test.js
+```
 
-Built my first working CSV lead-cleaning pipeline using Python.
+## Learning journey
 
-**What it does:**
-- Reads lead records from a CSV file.
-- Identifies missing company names and invalid lead scores.
-- Removes duplicate companies, including differences in capitalisation.
-- Classifies leads as priority or regular based on their scores.
-- Calculates lead qualification rates.
-- Exports cleaned records into a new CSV file.
-- Uses a basic assertion to verify the validated lead count.
+The [learning/](./learning/) folder contains beginner Python exercises, CSV-cleaning practice and sample data. [LEARNING_LOG.md](./LEARNING_LOG.md) records lessons and progress.
 
-**Test results (synthetic data):**
-- 7 input records
-- 4 unique, valid leads
-- 3 priority leads
-- 75% clean-lead qualification rate
+## Scope and integrity
 
-**Files:**
-- [csv_lead_reader.py](csv_lead_reader.py) — Python validation and cleaning script.
-- [leads.csv](leads.csv) — Sample input data.
-- [clean_leads.csv](clean_leads.csv) — Cleaned output data.
+- All customer/company data used in Python demonstrations is **fictional or synthetic** unless specifically noted otherwise.
+- CRM dashboards are offline command-line prototypes, not live HubSpot reports.
+- The signal-based GTM research is a small Clay proof of concept. **No live campaign, CRM connection or conversion results** are claimed.
+- Names of real products or organizations in research documents do not imply endorsement, employment or affiliation.
+- These projects are learning artifacts; API integrations, authentication and production hardening remain future work.
 
-**What I learned:** Python loops, conditionals, dictionaries, lists, sets, exception handling, CSV reading/writing, basic assertions and debugging.
+## Next improvements
 
-Also completed two introductory Exercism Python exercises: *Hello World* and *Guido's Gorgeous Lasagna*.
+Refactor modules, expand input checks, add five independent CRM health tests, document reproducible demos, and publish a visual dashboard. Planned future standalone repositories are not yet created.
 
-**Next:** Reusable functions, automated testing, SQL and CRM automation.
-
-
-## Week 2 — Customer Onboarding & Health Classification
-
-### Quivly Customer Onboarding Engine
-
-Built a Python-based customer onboarding automation
-tool that processes multiple SaaS customer accounts
-and identifies accounts requiring attention.
-
-**Features:**
-
-- Structured customer data processing using JSON.
-- Automated onboarding progress calculation.
-- Multi-customer processing using nested loops.
-- Reusable Python functions and business logic.
-- Rule-based customer health classification.
-- Defensive programming and edge-case testing.
-
-**Test results (synthetic customer data):**
-
-| Customer | Progress | Health Status |
-|---|---:|---|
-| Acme Technologies | 75% | On track |
-| Nova Health | 50% | Needs attention |
-| Orbit AI | 100% | Fully onboarded |
-
-All four progress calculation scenarios passed,
-including zero-task customers.
-
-**Technical skills:** Python, JSON, functions,
-nested loops, conditional logic, debugging,
-Git, GitHub and project documentation.
-
-[View project and documentation](./quivly-onboarding-engine)
-
-## Additional Technical Learning
-
-- Postman API Beginner Learning Path — Completed.
-- HubSpot CRM data hygiene and lifecycle governance
-  — Four practical labs completed.
-- CRM data validation using synthetic customer records.
-- Git version control and remote synchronisation.
-
-## Week 3 — Python Testing, ICP Scoring & GTM Automation
-
-### Project: Configurable ICP Scoring Engine
-
-Built a Python-based lead qualification system that scores B2B SaaS companies against configurable ICP criteria.
-
-**What works:**
-- JSON-configurable scoring based on employee count, industry, geography and buying signals.
-- Automated scores from 0–100 with High, Medium and Low lead classifications.
-- CSV export for importing qualified company records into HubSpot.
-- 20 pytest tests covering scoring logic, qualification thresholds, boundary conditions and invalid employee-count inputs.
-- GitHub Actions CI that automatically executes tests after pushes and pull requests.
-
-**Testing and CI:**
-- Created a GitHub Actions workflow using Python 3.13 and pytest.
-- Deliberately introduced a failing test and verified that CI detected it.
-- Corrected the test and restored the pipeline to green.
-- Updated GitHub Actions dependencies for Node.js 24 compatibility.
-
-### HubSpot CRM Lab
-
-Configured a fictional lead qualification and review process in HubSpot.
-
-- Created custom company properties for ICP Score, Lead Priority and ICP Review Status.
-- Imported three synthetic companies with Python-generated scores.
-- Configured priority views and a review task.
-- Tested manual ownership and lead-review filtering.
-- Documented qualification criteria, handoff rules and outbound safeguards.
-
-*CRM imports and ownership changes were manual; direct API integration is not yet implemented.*
-
-### Clay Research & Qualification Lab
-
-Researched 20 public companies using Clay and Claygent.
-
-- Structured company research and source URLs.
-- Applied research quality checks and a 100-point ICP scoring model.
-- Used manual-review rules for missing or conflicting data.
-- Explored firmographic enrichment and research quality controls.
-
-*Clay and HubSpot are not yet connected through an automated end-to-end integration.*
-
-## Week 4 — File Handling, CRM Governance & Independent Development
-
-**Status: In progress**
-
-### Python Customer Status Tracker
-
-Built a Python practice program that:
-- Reads customer records from text files.
-- Accepts filenames through command-line arguments.
-- Identifies and skips malformed records.
-- Counts completed customers and calculates completion percentages.
-- Handles missing files and avoids division-by-zero errors.
-
-**Test scenario:** Three fictional customers, two completed, resulting in a 66.67% completion rate. Practice scripts and datasets are currently local and not yet published.
-
-### HubSpot CRM Governance SOP
-
-[Documented a governance framework](./quivly-onboarding-engine/hubspot_crm_governance_sop.md) covering:
-- Required CRM properties and data quality.
-- Lifecycle stage entry and exit criteria.
-- Sales ownership and follow-up expectations.
-- Duplicate prevention and manual exception review.
-
-## Next Milestones
-
-- Improve independent Python development and debugging.
-- Learn regular expressions and object-oriented programming.
-- Refactor existing Python scripts and practise Git branches.
-- Build and test HubSpot API read/write operations using fictional records.
-- Connect Clay research, Python scoring and HubSpot through supported integrations.
-- Add robust logging, validation and error handling.
-- Develop a documented, demonstrable end-to-end GTM automation project.
+[GitHub profile](https://github.com/kartikeyj94-maker) · [LinkedIn](https://www.linkedin.com/in/kartikeyjain94/)
