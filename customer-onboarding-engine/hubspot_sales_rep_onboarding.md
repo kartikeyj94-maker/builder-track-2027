@@ -1,7 +1,7 @@
 # HubSpot Sales Rep Onboarding Guide
 
 > **Version:** 1.0  
-> **Company:** Quivly AI (fictional B2B SaaS company)  
+> **Company:** Demo SaaS Co. (fictional B2B SaaS company)  
 > **Platform:** HubSpot CRM  
 > **Audience:** New Sales Development Representatives (SDRs) and Account Executives (AEs)  
 > **Owner:** Revenue Operations  
@@ -15,7 +15,7 @@ This guide helps new sales representatives use HubSpot consistently, maintain ac
 
 Our objective is simple: no qualified lead should be overlooked because of unclear ownership, missing information or inconsistent CRM practices.
 
-This guide follows the Quivly AI CRM Governance SOP.
+This guide follows the Demo SaaS Co. CRM Governance SOP.
 
 ## 2. Daily CRM Responsibilities
 
@@ -267,11 +267,11 @@ After completing this guide and practical exercise, a sales representative shoul
 2. Understand lifecycle qualification criteria.
 3. Maintain consistent ownership and follow-up discipline.
 4. Identify common data-quality problems.
-5. Follow the Quivly AI CRM governance process.
+5. Follow the Demo SaaS Co. CRM governance process.
 6. Explain and document CRM decisions accurately.
 
 ---
 
-**Document status:** Training guide and proposed practical assessment for the fictional Quivly AI environment.
+**Document status:** Training guide and proposed practical assessment for the fictional Demo SaaS Co. environment.
 
 **Implementation note:** This document describes operating rules and training expectations. It does not demonstrate that automated HubSpot workflows, live rep training sessions or adoption reporting have been implemented.
