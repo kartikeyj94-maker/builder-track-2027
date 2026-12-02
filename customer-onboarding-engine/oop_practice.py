@@ -1,4 +1,11 @@
+
+from datetime import date
 import csv
+
+
+# ==========================================
+# 1. CRM LEAD CLASS
+# ==========================================
 
 class CRMLead:
     def __init__(self, company, owner, followup):
@@ -8,13 +15,20 @@ class CRMLead:
 
     def needs_owner(self):
         return self.owner == ""
-    
+
     def needs_followup(self):
         return self.followup == False
 
     def needs_attention(self):
         return self.needs_owner() or self.needs_followup()
 
+    def is_overdue(self, due_date, completed):
+        return due_date < date.today() and not completed
+
+
+# ==========================================
+# 2. CREATE SAMPLE CRM LEADS
+# ==========================================
 
 lead1 = CRMLead("NovaCloud", "Alex", True)
 lead2 = CRMLead("Apex Analytics", "", False)
@@ -32,12 +46,21 @@ print("NovaCloud needs attention:", lead1.needs_attention())
 print("Apex Analytics needs attention:", lead2.needs_attention())
 print("BrightTech needs attention:", lead3.needs_attention())
 
+
+# ==========================================
+# 3. CHECK MULTIPLE LEADS
+# ==========================================
+
 leads = [lead1, lead2, lead3]
 
 for lead in leads:
     if lead.needs_attention():
         print(f"Action required: {lead.company}")
 
+
+# ==========================================
+# 4. CALCULATE CRM HEALTH KPIs
+# ==========================================
 
 attention_count = 0
 
@@ -54,6 +77,11 @@ else:
     percentage = 0
 
 print(f"Leads needing attention: {percentage:.1f}%")
+
+
+# ==========================================
+# 5. LOAD CRM LEADS FROM CSV
+# ==========================================
 
 def load_leads(filename):
     leads = []
@@ -81,6 +109,13 @@ def load_leads(filename):
     return leads
 
 
+# ==========================================
+# 6. ANALYZE CSV CRM LEADS
+# ==========================================
+
+def parse_date(date_text):
+    return date.fromisoformat(date_text)
+
 csv_leads = load_leads("crm_leads.csv")
 
 print("Total CSV leads:", len(csv_leads))
@@ -105,3 +140,27 @@ else:
 print(f"CSV leads needing attention: {csv_attention_count}")
 print(f"CSV attention rate: {csv_attention_percentage:.1f}%")
 
+
+# ==========================================
+# 7. CHECK OVERDUE FOLLOW-UPS
+# ==========================================
+
+print("\n--- OVERDUE FOLLOW-UP CHECK ---")
+
+print("NovaCloud overdue:", lead1.is_overdue(date(2026, 11, 30), True))
+
+print("Apex Analytics overdue:", lead2.is_overdue(date(2026, 11, 30), False))
+
+print("BrightTech overdue:", lead3.is_overdue(date(2026, 12, 5), False))
+
+print("\n--- CSV OVERDUE FOLLOW-UPS ---")
+
+with open("crm_leads.csv", "r", newline="", encoding="utf-8-sig") as file:
+    reader = csv.DictReader(file)
+
+    for row in reader:
+        due_date = parse_date(row["followup_due_date"])
+        completed = row["completed"].strip().lower() == "true"
+
+        if due_date < date.today() and not completed:
+            print("Overdue:", row["company"])

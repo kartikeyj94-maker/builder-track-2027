@@ -1,6 +1,6 @@
-company,owner,email,followup
-NovaCloud,Alex,sales@novacloud.example,True
-Orbit AI,Sam,hello@orbit.example,False
-Apex Analytics,,team@apex.example,False
-DataFlow AI,Alex,,True
-BrightTech,,,True
+company,owner,email,followup,followup_due_date,completed
+NovaCloud,Alex,sales@novacloud.example,True,2026-11-30,True
+Orbit AI,Sam,hello@orbit.example,False,2026-11-29,False
+Apex Analytics,,team@apex.example,False,2026-11-30,False
+DataFlow AI,Alex,,True,2026-12-05,False
+BrightTech,,,True,2026-12-05,False
