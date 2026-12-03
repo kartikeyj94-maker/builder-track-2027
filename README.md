@@ -2,9 +2,9 @@
 
 [![Python and JavaScript Tests](https://github.com/kartikeyj94-maker/builder-track-2027/actions/workflows/python-tests.yml/badge.svg?branch=main)](https://github.com/kartikeyj94-maker/builder-track-2027/actions/workflows/python-tests.yml)
 
-I'm a commercial and revenue-operations professional learning to build reliable Python, API and AI-assisted GTM systems. This public repository includes **independent prototypes and synthetic datasets** alongside a structured learning log. It is not a client-delivery or production-deployment portfolio.
+I'm a commercial and revenue-operations professional learning to build reliable Python, API and AI-assisted GTM systems. This public repository includes **guided and AI-assisted learning prototypes and synthetic datasets** alongside a structured learning log. It is not a client-delivery or production-deployment portfolio.
 
-## Start here — three technical projects
+## Start here — existing prototype evidence
 
 | Project | What it solves | Evidence |
 | --- | --- | --- |
@@ -25,6 +25,16 @@ python3 -m pip install pytest
 ```bash
 (cd signal-gtm-engine && node scoring_logic.test.js)
 ```
+
+## V13 flagship roadmap
+
+- **P1 — RevOps Automation Engine:** existing ICP, CSV, CRM health and signal scoring evidence; ongoing refactoring.
+- **P2 — AI Lead Qualification & Routing Agent:** planned; verified Git baseline and API integration pending.
+- **P3 — Enterprise CRM Onboarding & AI Transformation:** fictional governance and training groundwork; full consulting case study planned.
+
+See the [Week 4 portfolio audit](PORTFOLIO_AUDIT_W04.md) and [mock adoption scorecard](customer-onboarding-engine/hubspot_adoption_scorecard.md). Independent proficiency is not yet established for these guided artifacts.
+
+Run CSV regression tests: `(cd learning && python3 -m pytest test_csv_lead_reader.py -q)`.
 
 ## Learning journey
 

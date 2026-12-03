@@ -1,0 +1,34 @@
+from csv_lead_reader import load_leads, validate_leads, main
+import pytest
+
+
+def test_case_insensitive_duplicates():
+    clean, counts = validate_leads([{'company':' Acme ', 'score':'80'}, {'company':'ACME','score':'90'}])
+    assert clean == [{'company':'Acme','score':80}]
+    assert counts['duplicate'] == 1
+
+
+def test_invalid_does_not_reserve_company():
+    clean, counts = validate_leads([{'company':'Acme','score':''}, {'company':'acme','score':'79'}, {'company':'','score':'90'}])
+    assert len(clean) == 1
+    assert counts == dict(total=3, priority=0, invalid=1, duplicate=0, missing_company=1)
+
+
+def test_empty():
+    assert validate_leads([]) == ([], dict(total=0, priority=0, invalid=0, duplicate=0, missing_company=0))
+
+
+def test_file_roundtrip(tmp_path):
+    source = tmp_path / 'in.csv'
+    source.write_text('company,score\nHubSpot,95\nClay,\nApollo,82\nNotion,60\nStripe,91\nHubSpot,88\n,85\n')
+    output = tmp_path / 'out.csv'
+    clean, counts = main(source, output)
+    assert counts == dict(total=7, priority=3, invalid=1, duplicate=1, missing_company=1)
+    assert load_leads(output) == [{'company':r['company'],'score':str(r['score'])} for r in clean]
+
+
+def test_missing_header(tmp_path):
+    path = tmp_path / 'bad.csv'
+    path.write_text('name,value\nAcme,80\n')
+    with pytest.raises(ValueError):
+        load_leads(path)

@@ -21,6 +21,10 @@ jobs:
         working-directory: customer-onboarding-engine
         run: python -m pytest test_portfolio.py -q
 
+      - name: CSV cleaner regression tests
+        working-directory: learning
+        run: python -m pytest test_csv_lead_reader.py -q
+
   signal-tests:
     runs-on: ubuntu-latest
     steps:
