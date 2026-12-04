@@ -6,10 +6,15 @@ from pathlib import Path
 config_path = Path(__file__).with_name("icp_config.json")
 
 with open(config_path, "r") as file:
-    CONFIG = json.load(file)# WEEK 3 - DAY 3
+    CONFIG = json.load(file)
 # Python ICP Lead Scoring Engine
 
 # 1. Score company size (maximum 30 points)
+
+def score_match(value, target, points):
+    if value == target:
+        return points
+    return 0
 
 def score_company_size(employees):
     if type(employees) is not int:
@@ -25,29 +30,18 @@ def score_company_size(employees):
 
     return 0
 
-
 def score_industry(industry):
     rules = CONFIG["industry"]
-
-    if industry == rules["target"]:
-        return rules["points"]
-    return 0
+    return score_match(industry, rules["target"], rules["points"])
 
 
 def score_geography(country):
     rules = CONFIG["geography"]
-
-    if country == rules["target"]:
-        return rules["points"]
-    return 0
-
+    return score_match(country, rules["target"], rules["points"])
 
 def score_buying_signal(hiring_support):
     rules = CONFIG["buying_signal"]
-
-    if hiring_support == rules["hiring_support"]:
-        return rules["points"]
-    return 0
+    return score_match(hiring_support, rules["hiring_support"], rules["points"])
 
 # 5. Calculate total ICP score
 def calculate_icp_score(employees, industry, country, hiring_support):
