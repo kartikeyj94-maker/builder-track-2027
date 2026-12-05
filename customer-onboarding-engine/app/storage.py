@@ -1,6 +1,7 @@
 
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 
 DATA_FILE = (
@@ -22,16 +23,32 @@ def save_customers(
     customers: dict,
     path: Path = DATA_FILE
 ) -> None:
+
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    temporary_path = path.with_suffix(".tmp")
+    temporary_path = None
 
-    with temporary_path.open("w", encoding="utf-8") as file:
-        json.dump(
-            customers,
-            file,
-            indent=4,
-            allow_nan=False
-        )
+    try:
+        with NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f"{path.stem}_",
+            suffix=".tmp",
+            delete=False
+        ) as file:
 
-    temporary_path.replace(path)
+            temporary_path = Path(file.name)
+
+            json.dump(
+                customers,
+                file,
+                indent=4,
+                allow_nan=False
+            )
+
+        temporary_path.replace(path)
+
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)

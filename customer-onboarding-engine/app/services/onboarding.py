@@ -2,7 +2,13 @@
 from datetime import date, timedelta
 from uuid import uuid4
 
-from app.models import OnboardingPlan, OnboardingTask
+from app.models import (
+    OnboardingPlan,
+    OnboardingTask,
+    ONBOARDING_DURATION_DAYS,
+    MAX_ONBOARDING_START_DATE
+)
+
 from portfolio_engine import calculate_progress
 
 
@@ -12,13 +18,16 @@ TASK_TEMPLATE = [
     ("Import customer data", 7),
     ("Configure workflows", 10),
     ("Train customer success team", 12),
-    ("Go-live and handover", 14),
+    ("Go-live and handover", ONBOARDING_DURATION_DAYS),
 ]
 
 
 def generate_onboarding_plan(
     start_date: date
 ) -> OnboardingPlan:
+
+    if start_date > MAX_ONBOARDING_START_DATE:
+        raise ValueError("Onboarding start date exceeds supported range")
 
     tasks = []
 
@@ -33,7 +42,9 @@ def generate_onboarding_plan(
 
     return OnboardingPlan(
         start_date=start_date,
-        target_go_live=start_date + timedelta(days=14),
+        target_go_live=start_date + timedelta(
+            days=ONBOARDING_DURATION_DAYS
+        ),
         tasks=tasks
     )
 

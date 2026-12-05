@@ -1,19 +1,24 @@
 
+from math import isfinite
+from threading import Lock
+from uuid import uuid4
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
-from math import isfinite
-from uuid import uuid4
-from app.models import CustomerCreate
+
+from app.models import (
+    CustomerCreate,
+    CustomerResponse,
+    OnboardingCreate,
+    TaskUpdate
+)
 from app.storage import load_customers, save_customers
-from app.models import OnboardingCreate
 from app.services.onboarding import (
     generate_onboarding_plan,
     calculate_onboarding_progress
 )
-from app.models import TaskUpdate
-from app.models import CustomerResponse
 
 app = FastAPI(
     title="Customer Onboarding & Health Engine",
@@ -22,7 +27,7 @@ app = FastAPI(
 )
 
 customers = load_customers()
-
+customers_lock = Lock()
 
 
 def sanitize_json(value):
@@ -58,47 +63,60 @@ async def validation_error_handler(
         content={"detail": errors}
     )
 
+
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "healthy"}
 
 
-
-@app.post("/customers", status_code=201, response_model=CustomerResponse)
+@app.post(
+    "/customers",
+    status_code=201,
+    response_model=CustomerResponse
+)
 def create_customer(customer: CustomerCreate):
-    customer_id = str(uuid4())
+    with customers_lock:
+        customer_id = str(uuid4())
 
-    record = {
-        "id": customer_id,
-        **customer.model_dump()
-    }
+        record = {
+            "id": customer_id,
+            **customer.model_dump()
+        }
 
-    updated_customers = {
-        **customers,
-        customer_id: record
-    }
+        updated_customers = {
+            **customers,
+            customer_id: record
+        }
 
-    save_customers(updated_customers)
+        save_customers(updated_customers)
 
-    customers[customer_id] = record
+        customers[customer_id] = record
 
-    return record
+        return record
 
 
-
-@app.get("/customers", response_model=list[CustomerResponse])
+@app.get(
+    "/customers",
+    response_model=list[CustomerResponse]
+)
 def list_customers():
-    return list(customers.values())
+    with customers_lock:
+        return list(customers.values())
 
-@app.get("/customers/{customer_id}", response_model=CustomerResponse)
+
+@app.get(
+    "/customers/{customer_id}",
+    response_model=CustomerResponse
+)
 def get_customer(customer_id: str):
-    if customer_id not in customers:
-        raise HTTPException(
-            status_code=404,
-            detail="Customer not found"
-        )
+    with customers_lock:
+        if customer_id not in customers:
+            raise HTTPException(
+                status_code=404,
+                detail="Customer not found"
+            )
 
-    return customers[customer_id]
+        return customers[customer_id]
 
 
 @app.post(
@@ -110,45 +128,46 @@ def create_onboarding(
     customer_id: str,
     onboarding: OnboardingCreate
 ):
-    if customer_id not in customers:
-        raise HTTPException(
-            status_code=404,
-            detail="Customer not found"
+    with customers_lock:
+        if customer_id not in customers:
+            raise HTTPException(
+                status_code=404,
+                detail="Customer not found"
+            )
+
+        customer = customers[customer_id]
+
+        if customer.get("onboarding") is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="Onboarding plan already exists"
+            )
+
+        plan = generate_onboarding_plan(
+            onboarding.start_date
         )
 
-    customer = customers[customer_id]
+        plan_data = plan.model_dump(mode="json")
 
-    if customer.get("onboarding") is not None:
-        raise HTTPException(
-            status_code=409,
-            detail="Onboarding plan already exists"
+        plan_data["progress"] = calculate_onboarding_progress(
+            plan_data["tasks"]
         )
 
-    plan = generate_onboarding_plan(
-        onboarding.start_date
-    )
+        updated_customer = {
+            **customer,
+            "onboarding": plan_data
+        }
 
-    plan_data = plan.model_dump(mode="json")
+        updated_customers = {
+            **customers,
+            customer_id: updated_customer
+        }
 
-    plan_data["progress"] = calculate_onboarding_progress(
-        plan_data["tasks"]
-    )
+        save_customers(updated_customers)
 
-    updated_customer = {
-        **customer,
-        "onboarding": plan_data
-    }
+        customers[customer_id] = updated_customer
 
-    updated_customers = {
-        **customers,
-        customer_id: updated_customer
-    }
-
-    save_customers(updated_customers)
-
-    customers[customer_id] = updated_customer
-
-    return updated_customer
+        return updated_customer
 
 
 @app.patch(
@@ -160,59 +179,62 @@ def update_task(
     task_id: str,
     task_update: TaskUpdate
 ):
-    if customer_id not in customers:
-        raise HTTPException(
-            status_code=404,
-            detail="Customer not found"
-        )
+    with customers_lock:
+        if customer_id not in customers:
+            raise HTTPException(
+                status_code=404,
+                detail="Customer not found"
+            )
 
-    customer = customers[customer_id]
+        customer = customers[customer_id]
 
-    if customer.get("onboarding") is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Onboarding plan not found"
-        )
+        if customer.get("onboarding") is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Onboarding plan not found"
+            )
 
-    onboarding = customer["onboarding"]
+        onboarding = customer["onboarding"]
 
-    updated_tasks = []
-    task_found = False
+        updated_tasks = []
+        task_found = False
 
-    for task in onboarding["tasks"]:
-        if task["id"] == task_id:
-            updated_tasks.append({
-                **task,
-                "status": task_update.status.value
-            })
-            task_found = True
-        else:
-            updated_tasks.append(task)
+        for task in onboarding["tasks"]:
+            if task["id"] == task_id:
+                updated_tasks.append({
+                    **task,
+                    "status": task_update.status.value
+                })
+                task_found = True
+            else:
+                updated_tasks.append(task)
 
-    if not task_found:
-        raise HTTPException(
-            status_code=404,
-            detail="Task not found"
-        )
+        if not task_found:
+            raise HTTPException(
+                status_code=404,
+                detail="Task not found"
+            )
 
-    updated_onboarding = {
-        **onboarding,
-        "tasks": updated_tasks,
-        "progress": calculate_onboarding_progress(updated_tasks)
-    }
+        updated_onboarding = {
+            **onboarding,
+            "tasks": updated_tasks,
+            "progress": calculate_onboarding_progress(
+                updated_tasks
+            )
+        }
 
-    updated_customer = {
-        **customer,
-        "onboarding": updated_onboarding
-    }
+        updated_customer = {
+            **customer,
+            "onboarding": updated_onboarding
+        }
 
-    updated_customers = {
-        **customers,
-        customer_id: updated_customer
-    }
+        updated_customers = {
+            **customers,
+            customer_id: updated_customer
+        }
 
-    save_customers(updated_customers)
+        save_customers(updated_customers)
 
-    customers[customer_id] = updated_customer
+        customers[customer_id] = updated_customer
 
-    return updated_customer
+        return updated_customer

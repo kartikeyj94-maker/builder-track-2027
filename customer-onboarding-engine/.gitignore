@@ -3,4 +3,4 @@ __pycache__/
 .env
 .venv/
 data/customer_records.json
-data/customer_records.tmp
+data/*.tmp

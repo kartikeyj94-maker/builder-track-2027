@@ -1,9 +1,17 @@
 
-from datetime import date
+from datetime import date, timedelta
 from enum import Enum
 from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
+
+
+ONBOARDING_DURATION_DAYS = 14
+
+MAX_ONBOARDING_START_DATE = (
+    date.max - timedelta(days=ONBOARDING_DURATION_DAYS)
+)
+
 
 NonBlankString = Annotated[
     str,
@@ -38,7 +46,9 @@ class OnboardingTask(BaseModel):
 
 
 class OnboardingCreate(BaseModel):
-    start_date: date
+    start_date: date = Field(
+        le=MAX_ONBOARDING_START_DATE
+    )
 
 
 class OnboardingPlan(BaseModel):
@@ -49,9 +59,11 @@ class OnboardingPlan(BaseModel):
     )
     progress: int = Field(default=0, ge=0, le=100)
 
+
 class TaskUpdate(BaseModel):
     status: TaskStatus
 
+
 class CustomerResponse(CustomerCreate):
     id: str
-    onboarding: OnboardingPlan | None = None    
+    onboarding: OnboardingPlan | None = None

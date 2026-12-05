@@ -72,3 +72,53 @@ def test_invalid_numbers_preserve_existing_data(tmp_path, value):
         save_customers(invalid, path)
 
     assert load_customers(path) == original
+
+def test_failed_save_removes_temporary_file(tmp_path):
+    path = tmp_path / "customers.json"
+
+    original = {
+        "customer-001": {"contract_value_usd": 24000}
+    }
+
+    save_customers(original, path)
+
+    invalid = {
+        "customer-001": {
+            "contract_value_usd": float("inf")
+        }
+    }
+
+    with pytest.raises(ValueError):
+        save_customers(invalid, path)
+
+    assert load_customers(path) == original
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_successful_save_removes_temporary_file(tmp_path):
+    path = tmp_path / "customers.json"
+
+    save_customers({"customer-001": {"company": "Acme"}}, path)
+
+    assert path.exists()
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_concurrent_storage_saves(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = tmp_path / "customers.json"
+
+    records = [
+        {f"customer-{i}": {"contract_value_usd": 24000}}
+        for i in range(20)
+    ]
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        list(executor.map(
+            lambda record: save_customers(record, path),
+            records
+        ))
+
+    assert load_customers(path) in records
+    assert list(tmp_path.glob("*.tmp")) == []

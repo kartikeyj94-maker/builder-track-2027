@@ -3,6 +3,8 @@ import pytest
 from fastapi.testclient import TestClient
 from app.main import app, customers
 from app.storage import save_customers
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 import app.main as main
 client = TestClient(app)
 
@@ -308,4 +310,168 @@ def test_complete_onboarding():
         assert response.status_code == 200
 
     assert response.json()["onboarding"]["progress"] == 100
-    
+
+@pytest.mark.parametrize("start_date", [
+    "9999-12-18",
+    "9999-12-25",
+    "9999-12-31",
+])
+def test_onboarding_date_overflow(start_date):
+    customer_id = create_test_customer()
+
+    response = client.post(
+        f"/customers/{customer_id}/onboarding",
+        json={"start_date": start_date}
+    )
+
+    assert response.status_code == 422
+
+    retrieved = client.get(f"/customers/{customer_id}")
+
+    assert retrieved.status_code == 200
+    assert retrieved.json()["onboarding"] is None
+
+
+def test_maximum_valid_onboarding_start_date():
+    customer_id = create_test_customer()
+
+    response = client.post(
+        f"/customers/{customer_id}/onboarding",
+        json={"start_date": "9999-12-17"}
+    )
+
+    assert response.status_code == 201
+
+    plan = response.json()["onboarding"]
+
+    assert plan["target_go_live"] == "9999-12-31"
+    assert len(plan["tasks"]) == 6
+
+def test_concurrent_customer_creation(tmp_path):
+    barrier = Barrier(5)
+
+    def create_customer_request(index):
+        with TestClient(app) as worker_client:
+            barrier.wait(timeout=10)
+
+            return worker_client.post("/customers", json={
+                "company": f"Company {index}",
+                "owner": "Alex Morgan",
+                "contract_value_usd": 24000
+            })
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        responses = list(executor.map(
+            create_customer_request,
+            range(20)
+        ))
+
+    assert all(
+        response.status_code == 201
+        for response in responses
+    )
+
+    customer_ids = {
+        response.json()["id"]
+        for response in responses
+    }
+
+    assert len(customer_ids) == 20
+
+    portfolio = client.get("/customers")
+
+    assert portfolio.status_code == 200
+    assert len(portfolio.json()) == 20
+
+    from app.storage import load_customers
+
+    persisted = load_customers(
+        tmp_path / "customer_records.json"
+    )
+
+    assert set(persisted) == customer_ids
+
+
+def test_concurrent_duplicate_onboarding():
+    customer_id = create_test_customer()
+    barrier = Barrier(2)
+
+    def create_plan(_):
+        with TestClient(app) as worker_client:
+            barrier.wait(timeout=10)
+
+            return worker_client.post(
+                f"/customers/{customer_id}/onboarding",
+                json={"start_date": "2026-12-05"}
+            )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        responses = list(executor.map(
+            create_plan,
+            range(2)
+        ))
+
+    statuses = sorted(
+        response.status_code
+        for response in responses
+    )
+
+    assert statuses == [201, 409]
+
+    customer = client.get(f"/customers/{customer_id}")
+
+    successful = next(
+        response for response in responses
+        if response.status_code == 201
+    )
+
+    assert customer.json() == successful.json()
+
+
+def test_concurrent_task_updates(tmp_path):
+    customer_id = create_test_customer()
+
+    created = create_test_onboarding(customer_id)
+
+    tasks = created.json()["onboarding"]["tasks"]
+
+    barrier = Barrier(len(tasks))
+
+    def complete_task(task):
+        with TestClient(app) as worker_client:
+            barrier.wait(timeout=10)
+
+            return worker_client.patch(
+                f"/customers/{customer_id}/tasks/{task['id']}",
+                json={"status": "completed"}
+            )
+
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        responses = list(executor.map(
+            complete_task,
+            tasks
+        ))
+
+    assert all(
+        response.status_code == 200
+        for response in responses
+    )
+
+    customer = client.get(f"/customers/{customer_id}")
+
+    plan = customer.json()["onboarding"]
+
+    assert plan["progress"] == 100
+
+    assert all(
+        task["status"] == "completed"
+        for task in plan["tasks"]
+    )
+
+    from app.storage import load_customers
+
+    persisted = load_customers(
+        tmp_path / "customer_records.json"
+    )
+
+    assert persisted[customer_id]["onboarding"] == plan
