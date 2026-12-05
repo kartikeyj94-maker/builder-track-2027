@@ -122,3 +122,28 @@ def test_nonfinite_numeric_request(number):
 
     assert portfolio.status_code == 200
     assert portfolio.json() == []
+
+
+
+@pytest.mark.parametrize("body", [
+    '{"contract_value_usd": 1e999}',
+    '{"contract_value_usd": -1e999}',
+    '{"contract_value_usd": NaN}',
+    '{"company": "Acme", "contract_value_usd": 1e999}',
+    '{"owner": "Alex", "contract_value_usd": 1e999}',
+    '{"company": {"nested": [1e999]}, "owner": "Alex", "contract_value_usd": 24000}',
+])
+def test_nested_nonfinite_validation(body):
+    response = client.post(
+        "/customers",
+        content=body,
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert customers == {}
+
+    portfolio = client.get("/customers")
+
+    assert portfolio.status_code == 200
+    assert portfolio.json() == []

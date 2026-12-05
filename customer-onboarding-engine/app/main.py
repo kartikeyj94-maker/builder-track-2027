@@ -16,28 +16,39 @@ app = FastAPI(
 customers = {}
 
 
+
+def sanitize_json(value):
+    if isinstance(value, float) and not isfinite(value):
+        return str(value)
+
+    if isinstance(value, dict):
+        return {
+            key: sanitize_json(item)
+            for key, item in value.items()
+        }
+
+    if isinstance(value, (list, tuple)):
+        return [
+            sanitize_json(item)
+            for item in value
+        ]
+
+    return value
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(
     request: Request,
     exc: RequestValidationError
 ):
-    errors = []
-
-    for error in exc.errors():
-        item = dict(error)
-        value = item.get("input")
-
-        if isinstance(value, float) and not isfinite(value):
-            item["input"] = str(value)
-
-        errors.append(item)
+    errors = sanitize_json(
+        jsonable_encoder(exc.errors())
+    )
 
     return JSONResponse(
         status_code=422,
-        content={"detail": jsonable_encoder(errors)}
+        content={"detail": errors}
     )
-
-
 
 @app.get("/health")
 def health_check() -> dict[str, str]:
