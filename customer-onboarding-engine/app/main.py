@@ -6,6 +6,14 @@ from fastapi.encoders import jsonable_encoder
 from math import isfinite
 from uuid import uuid4
 from app.models import CustomerCreate
+from app.storage import load_customers, save_customers
+from app.models import OnboardingCreate
+from app.services.onboarding import (
+    generate_onboarding_plan,
+    calculate_onboarding_progress
+)
+from app.models import TaskUpdate
+from app.models import CustomerResponse
 
 app = FastAPI(
     title="Customer Onboarding & Health Engine",
@@ -13,7 +21,7 @@ app = FastAPI(
     version="0.1.0"
 )
 
-customers = {}
+customers = load_customers()
 
 
 
@@ -55,7 +63,8 @@ def health_check() -> dict[str, str]:
     return {"status": "healthy"}
 
 
-@app.post("/customers", status_code=201)
+
+@app.post("/customers", status_code=201, response_model=CustomerResponse)
 def create_customer(customer: CustomerCreate):
     customer_id = str(uuid4())
 
@@ -64,17 +73,24 @@ def create_customer(customer: CustomerCreate):
         **customer.model_dump()
     }
 
+    updated_customers = {
+        **customers,
+        customer_id: record
+    }
+
+    save_customers(updated_customers)
+
     customers[customer_id] = record
 
     return record
 
 
-@app.get("/customers")
+
+@app.get("/customers", response_model=list[CustomerResponse])
 def list_customers():
     return list(customers.values())
 
-
-@app.get("/customers/{customer_id}")
+@app.get("/customers/{customer_id}", response_model=CustomerResponse)
 def get_customer(customer_id: str):
     if customer_id not in customers:
         raise HTTPException(
@@ -83,3 +99,120 @@ def get_customer(customer_id: str):
         )
 
     return customers[customer_id]
+
+
+@app.post(
+    "/customers/{customer_id}/onboarding",
+    status_code=201,
+    response_model=CustomerResponse
+)
+def create_onboarding(
+    customer_id: str,
+    onboarding: OnboardingCreate
+):
+    if customer_id not in customers:
+        raise HTTPException(
+            status_code=404,
+            detail="Customer not found"
+        )
+
+    customer = customers[customer_id]
+
+    if customer.get("onboarding") is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Onboarding plan already exists"
+        )
+
+    plan = generate_onboarding_plan(
+        onboarding.start_date
+    )
+
+    plan_data = plan.model_dump(mode="json")
+
+    plan_data["progress"] = calculate_onboarding_progress(
+        plan_data["tasks"]
+    )
+
+    updated_customer = {
+        **customer,
+        "onboarding": plan_data
+    }
+
+    updated_customers = {
+        **customers,
+        customer_id: updated_customer
+    }
+
+    save_customers(updated_customers)
+
+    customers[customer_id] = updated_customer
+
+    return updated_customer
+
+
+@app.patch(
+    "/customers/{customer_id}/tasks/{task_id}",
+    response_model=CustomerResponse
+)
+def update_task(
+    customer_id: str,
+    task_id: str,
+    task_update: TaskUpdate
+):
+    if customer_id not in customers:
+        raise HTTPException(
+            status_code=404,
+            detail="Customer not found"
+        )
+
+    customer = customers[customer_id]
+
+    if customer.get("onboarding") is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Onboarding plan not found"
+        )
+
+    onboarding = customer["onboarding"]
+
+    updated_tasks = []
+    task_found = False
+
+    for task in onboarding["tasks"]:
+        if task["id"] == task_id:
+            updated_tasks.append({
+                **task,
+                "status": task_update.status.value
+            })
+            task_found = True
+        else:
+            updated_tasks.append(task)
+
+    if not task_found:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    updated_onboarding = {
+        **onboarding,
+        "tasks": updated_tasks,
+        "progress": calculate_onboarding_progress(updated_tasks)
+    }
+
+    updated_customer = {
+        **customer,
+        "onboarding": updated_onboarding
+    }
+
+    updated_customers = {
+        **customers,
+        customer_id: updated_customer
+    }
+
+    save_customers(updated_customers)
+
+    customers[customer_id] = updated_customer
+
+    return updated_customer

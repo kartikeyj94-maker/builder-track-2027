@@ -2,3 +2,5 @@ __pycache__/
 .pytest_cache/
 .env
 .venv/
+data/customer_records.json
+data/customer_records.tmp
