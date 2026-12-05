@@ -1,5 +1,9 @@
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
+from math import isfinite
 from uuid import uuid4
 from app.models import CustomerCreate
 
@@ -10,6 +14,29 @@ app = FastAPI(
 )
 
 customers = {}
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(
+    request: Request,
+    exc: RequestValidationError
+):
+    errors = []
+
+    for error in exc.errors():
+        item = dict(error)
+        value = item.get("input")
+
+        if isinstance(value, float) and not isfinite(value):
+            item["input"] = str(value)
+
+        errors.append(item)
+
+    return JSONResponse(
+        status_code=422,
+        content={"detail": jsonable_encoder(errors)}
+    )
+
 
 
 @app.get("/health")

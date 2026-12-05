@@ -69,12 +69,56 @@ def test_customer_not_found():
     assert response.status_code == 404
 
 
-def test_invalid_customer():
-    response = client.post("/customers", json={
-        "company": "",
+
+@pytest.mark.parametrize("field, value", [
+    ("company", ""),
+    ("owner", ""),
+    ("contract_value_usd", -500),
+    ("contract_value_usd", "Infinity"),
+    ("contract_value_usd", "-Infinity"),
+    ("contract_value_usd", "NaN"),
+])
+def test_invalid_customer(field, value):
+    payload = {
+        "company": "Acme Technologies",
         "owner": "Alex Morgan",
-        "contract_value_usd": -500
-    })
+        "contract_value_usd": 24000
+    }
+
+    payload[field] = value
+
+    response = client.post("/customers", json=payload)
+
+    assert response.status_code == 422
+    assert any(
+        error["loc"] == ["body", field]
+        for error in response.json()["detail"]
+    )
+    assert customers == {}
+    assert client.get("/customers").json() == []
+
+
+@pytest.mark.parametrize("number", [
+    "1e999",
+    "-1e999",
+    "Infinity",
+    "-Infinity",
+    "NaN",
+])
+def test_nonfinite_numeric_request(number):
+    response = client.post(
+        "/customers",
+        content=(
+            '{"company":"Acme","owner":"Alex",'
+            '"contract_value_usd":' + number + '}'
+        ),
+        headers={"Content-Type": "application/json"},
+    )
 
     assert response.status_code == 422
     assert customers == {}
+
+    portfolio = client.get("/customers")
+
+    assert portfolio.status_code == 200
+    assert portfolio.json() == []
