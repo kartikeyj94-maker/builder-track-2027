@@ -2,6 +2,15 @@
 from math import isfinite
 from threading import Lock
 from uuid import uuid4
+from datetime import date
+from app.models import CustomerHealthResponse
+from app.services.health import calculate_customer_health
+from app.models import CustomerActionsResponse
+from app.services.actions import generate_recommended_actions
+from fastapi import Response
+from app.models import DealClosedEvent, DealClosedResponse
+from app.models import PortfolioSummaryResponse
+from app.services.portfolio import generate_portfolio_summary
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -238,3 +247,135 @@ def update_task(
         customers[customer_id] = updated_customer
 
         return updated_customer
+
+
+@app.get(
+    "/customers/{customer_id}/health",
+    response_model=CustomerHealthResponse
+)
+def get_customer_health(customer_id: str):
+    with customers_lock:
+        if customer_id not in customers:
+            raise HTTPException(
+                status_code=404,
+                detail="Customer not found"
+            )
+
+        customer = customers[customer_id]
+
+        assessment_date = date.today()
+
+        health = calculate_customer_health(
+            customer,
+            as_of=assessment_date
+        )
+
+        return {
+            "customer_id": customer_id,
+            "company": customer["company"],
+            **health,
+            "assessed_on": assessment_date
+        }
+
+@app.get(
+    "/customers/{customer_id}/actions",
+    response_model=CustomerActionsResponse
+)
+def get_customer_actions(customer_id: str):
+    with customers_lock:
+        if customer_id not in customers:
+            raise HTTPException(
+                status_code=404,
+                detail="Customer not found"
+            )
+
+        customer = customers[customer_id]
+
+        assessment_date = date.today()
+
+        actions = generate_recommended_actions(
+            customer,
+            as_of=assessment_date
+        )
+
+        return {
+            "customer_id": customer_id,
+            "company": customer["company"],
+            "assessed_on": assessment_date,
+            "total_actions": len(actions),
+            "actions": actions
+        }
+
+
+@app.post(
+    "/webhooks/deal-closed",
+    status_code=201,
+    response_model=DealClosedResponse
+)
+def handle_deal_closed(
+    event: DealClosedEvent,
+    response: Response
+):
+    with customers_lock:
+
+        for customer in customers.values():
+            if customer.get("deal_id") == event.deal_id:
+
+                response.status_code = 200
+
+                return {
+                    "event": "deal_closed",
+                    "deal_id": event.deal_id,
+                    "created": False,
+                    "customer": customer
+                }
+
+        customer_id = str(uuid4())
+
+        plan = generate_onboarding_plan(
+            event.start_date
+        )
+
+        plan_data = plan.model_dump(mode="json")
+
+        plan_data["progress"] = (
+            calculate_onboarding_progress(
+                plan_data["tasks"]
+            )
+        )
+
+        record = {
+            "id": customer_id,
+            "deal_id": event.deal_id,
+            "company": event.company,
+            "owner": event.owner,
+            "contract_value_usd": event.contract_value_usd,
+            "onboarding": plan_data
+        }
+
+        updated_customers = {
+            **customers,
+            customer_id: record
+        }
+
+        save_customers(updated_customers)
+
+        customers[customer_id] = record
+
+        return {
+            "event": "deal_closed",
+            "deal_id": event.deal_id,
+            "created": True,
+            "customer": record
+        }
+
+@app.get(
+    "/portfolio/summary",
+    response_model=PortfolioSummaryResponse
+)
+def get_portfolio_summary():
+    with customers_lock:
+        return generate_portfolio_summary(
+            list(customers.values()),
+            as_of=date.today()
+        )

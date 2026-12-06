@@ -475,3 +475,504 @@ def test_concurrent_task_updates(tmp_path):
     )
 
     assert persisted[customer_id]["onboarding"] == plan
+
+
+def test_customer_health_without_onboarding():
+    customer_id = create_test_customer()
+
+    response = client.get(
+        f"/customers/{customer_id}/health"
+    )
+
+    assert response.status_code == 200
+
+    health = response.json()
+
+    assert health["customer_id"] == customer_id
+    assert health["score"] is None
+    assert health["status"] == "not_assessed"
+
+
+def test_customer_health_not_found():
+    response = client.get(
+        "/customers/nonexistent-customer/health"
+    )
+
+    assert response.status_code == 404
+
+
+def test_customer_health_on_track():
+    from datetime import date
+
+    customer_id = create_test_customer()
+
+    response = client.post(
+        f"/customers/{customer_id}/onboarding",
+        json={"start_date": date.today().isoformat()}
+    )
+
+    assert response.status_code == 201
+
+    response = client.get(
+        f"/customers/{customer_id}/health"
+    )
+
+    assert response.status_code == 200
+
+    health = response.json()
+
+    assert health["score"] == 100
+    assert health["status"] == "on_track"
+    assert health["overdue_tasks"] == 0
+    assert health["blocked_tasks"] == 0
+
+
+def test_customer_health_after_blocked_task():
+    from datetime import date
+
+    customer_id = create_test_customer()
+
+    response = client.post(
+        f"/customers/{customer_id}/onboarding",
+        json={"start_date": date.today().isoformat()}
+    )
+
+    assert response.status_code == 201
+
+    task_id = response.json()["onboarding"]["tasks"][0]["id"]
+
+    response = client.patch(
+        f"/customers/{customer_id}/tasks/{task_id}",
+        json={"status": "blocked"}
+    )
+
+    assert response.status_code == 200
+
+    response = client.get(
+        f"/customers/{customer_id}/health"
+    )
+
+    assert response.status_code == 200
+
+    health = response.json()
+
+    assert health["score"] == 80
+    assert health["blocked_tasks"] == 1
+    assert health["status"] == "on_track"
+    assert "Blocked task: Kickoff meeting" in health["reasons"]
+
+
+def test_customer_actions_without_onboarding():
+    customer_id = create_test_customer()
+
+    response = client.get(
+        f"/customers/{customer_id}/actions"
+    )
+
+    assert response.status_code == 200
+
+    result = response.json()
+
+    assert result["customer_id"] == customer_id
+    assert result["total_actions"] == 1
+    assert result["actions"][0]["priority"] == "high"
+    assert result["actions"][0]["action_type"] == "create_onboarding"
+
+
+def test_customer_actions_not_found():
+    response = client.get(
+        "/customers/nonexistent-customer/actions"
+    )
+
+    assert response.status_code == 404
+
+
+def test_customer_actions_healthy_onboarding():
+    from datetime import date
+
+    customer_id = create_test_customer()
+
+    created = client.post(
+        f"/customers/{customer_id}/onboarding",
+        json={"start_date": date.today().isoformat()}
+    )
+
+    assert created.status_code == 201
+
+    response = client.get(
+        f"/customers/{customer_id}/actions"
+    )
+
+    assert response.status_code == 200
+
+    result = response.json()
+
+    assert result["total_actions"] == 1
+    assert result["actions"][0]["action_type"] == "monitor_progress"
+
+
+def test_customer_actions_blocked_task():
+    from datetime import date
+
+    customer_id = create_test_customer()
+
+    created = client.post(
+        f"/customers/{customer_id}/onboarding",
+        json={"start_date": date.today().isoformat()}
+    )
+
+    assert created.status_code == 201
+
+    task_id = created.json()["onboarding"]["tasks"][0]["id"]
+
+    updated = client.patch(
+        f"/customers/{customer_id}/tasks/{task_id}",
+        json={"status": "blocked"}
+    )
+
+    assert updated.status_code == 200
+
+    response = client.get(
+        f"/customers/{customer_id}/actions"
+    )
+
+    assert response.status_code == 200
+
+    result = response.json()
+
+    assert result["total_actions"] == 1
+
+    action = result["actions"][0]
+
+    assert action["action_type"] == "resolve_blocker"
+    assert action["priority"] == "high"
+    assert action["task_id"] == task_id
+    assert action["owner"] == created.json()["owner"]
+
+
+def make_deal_event(**overrides):
+    event = {
+        "deal_id": "DEAL-2026-001",
+        "company": "Acme Technologies",
+        "owner": "Alex Morgan",
+        "contract_value_usd": 24000,
+        "start_date": "2026-12-08"
+    }
+
+    event.update(overrides)
+
+    return event
+
+
+def test_webhook_creates_customer_and_onboarding():
+    response = client.post(
+        "/webhooks/deal-closed",
+        json=make_deal_event()
+    )
+
+    assert response.status_code == 201
+
+    result = response.json()
+
+    assert result["created"] is True
+    assert result["event"] == "deal_closed"
+    assert result["deal_id"] == "DEAL-2026-001"
+
+    customer = result["customer"]
+
+    assert customer["company"] == "Acme Technologies"
+    assert customer["contract_value_usd"] == 24000
+    assert customer["deal_id"] == "DEAL-2026-001"
+
+    plan = customer["onboarding"]
+
+    assert len(plan["tasks"]) == 6
+    assert plan["progress"] == 0
+    assert plan["target_go_live"] == "2026-12-22"
+
+
+def test_webhook_duplicate_event():
+    event = make_deal_event()
+
+    first = client.post(
+        "/webhooks/deal-closed",
+        json=event
+    )
+
+    second = client.post(
+        "/webhooks/deal-closed",
+        json=event
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 200
+    assert second.json()["created"] is False
+
+    assert (
+        first.json()["customer"]
+        == second.json()["customer"]
+    )
+
+    assert len(client.get("/customers").json()) == 1
+
+
+def test_webhook_different_deals():
+    first = client.post(
+        "/webhooks/deal-closed",
+        json=make_deal_event()
+    )
+
+    second = client.post(
+        "/webhooks/deal-closed",
+        json=make_deal_event(
+            deal_id="DEAL-2026-002"
+        )
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+
+    assert (
+        first.json()["customer"]["id"]
+        != second.json()["customer"]["id"]
+    )
+
+    assert len(client.get("/customers").json()) == 2
+
+
+def test_webhook_rejects_blank_deal_id():
+    response = client.post(
+        "/webhooks/deal-closed",
+        json=make_deal_event(deal_id="   ")
+    )
+
+    assert response.status_code == 422
+    assert client.get("/customers").json() == []
+
+
+def test_webhook_rejects_negative_contract():
+    response = client.post(
+        "/webhooks/deal-closed",
+        json=make_deal_event(
+            contract_value_usd=-100
+        )
+    )
+
+    assert response.status_code == 422
+    assert client.get("/customers").json() == []
+
+
+def test_webhook_rejects_date_overflow():
+    response = client.post(
+        "/webhooks/deal-closed",
+        json=make_deal_event(
+            start_date="9999-12-31"
+        )
+    )
+
+    assert response.status_code == 422
+    assert client.get("/customers").json() == []
+
+
+def test_webhook_persists_customer_and_plan(tmp_path):
+    from app.storage import load_customers
+
+    response = client.post(
+        "/webhooks/deal-closed",
+        json=make_deal_event()
+    )
+
+    assert response.status_code == 201
+
+    customer = response.json()["customer"]
+
+    persisted = load_customers(
+        tmp_path / "customer_records.json"
+    )
+
+    assert persisted[customer["id"]] == customer
+
+
+def test_webhook_replay_preserves_progress():
+    event = make_deal_event()
+
+    created = client.post(
+        "/webhooks/deal-closed",
+        json=event
+    )
+
+    assert created.status_code == 201
+
+    customer = created.json()["customer"]
+    customer_id = customer["id"]
+    task_id = customer["onboarding"]["tasks"][0]["id"]
+
+    updated = client.patch(
+        f"/customers/{customer_id}/tasks/{task_id}",
+        json={"status": "completed"}
+    )
+
+    assert updated.status_code == 200
+
+    repeated = client.post(
+        "/webhooks/deal-closed",
+        json=event
+    )
+
+    assert repeated.status_code == 200
+    assert repeated.json()["created"] is False
+
+    plan = repeated.json()["customer"]["onboarding"]
+
+    assert plan["progress"] == 17
+    assert plan["tasks"][0]["status"] == "completed"
+
+
+def test_webhook_concurrent_duplicate_events():
+    barrier = Barrier(5)
+
+    def send_event(_):
+        with TestClient(app) as worker_client:
+            barrier.wait(timeout=10)
+
+            return worker_client.post(
+                "/webhooks/deal-closed",
+                json=make_deal_event()
+            )
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        responses = list(
+            executor.map(send_event, range(5))
+        )
+
+    statuses = sorted(
+        response.status_code
+        for response in responses
+    )
+
+    assert statuses == [200, 200, 200, 200, 201]
+
+    customer_ids = {
+        response.json()["customer"]["id"]
+        for response in responses
+    }
+
+    assert len(customer_ids) == 1
+    assert len(client.get("/customers").json()) == 1
+
+
+def test_webhook_failed_storage_does_not_publish(monkeypatch):
+    def fail_save(records):
+        raise OSError("Simulated storage failure")
+
+    monkeypatch.setattr(
+        main,
+        "save_customers",
+        fail_save
+    )
+
+    with TestClient(
+        app,
+        raise_server_exceptions=False
+    ) as worker_client:
+
+        response = worker_client.post(
+            "/webhooks/deal-closed",
+            json=make_deal_event()
+        )
+
+        assert response.status_code == 500
+
+        assert worker_client.get(
+            "/customers"
+        ).json() == []
+
+
+def test_portfolio_summary_empty():
+    response = client.get("/portfolio/summary")
+
+    assert response.status_code == 200
+
+    result = response.json()
+
+    assert result["total_customers"] == 0
+    assert result["average_health_score"] is None
+    assert result["average_onboarding_progress"] is None
+
+
+def test_portfolio_summary_customer_without_plan():
+    create_test_customer()
+
+    response = client.get("/portfolio/summary")
+
+    assert response.status_code == 200
+
+    result = response.json()
+
+    assert result["total_customers"] == 1
+    assert result["assessed_customers"] == 0
+    assert result["health_distribution"]["not_assessed"] == 1
+
+
+def test_portfolio_summary_after_deal_closed():
+    from datetime import date
+    from decimal import Decimal
+
+    created = client.post(
+        "/webhooks/deal-closed",
+        json=make_deal_event(
+            start_date=date.today().isoformat()
+        )
+    )
+
+    assert created.status_code == 201
+
+    response = client.get("/portfolio/summary")
+
+    assert response.status_code == 200
+
+    result = response.json()
+
+    assert result["total_customers"] == 1
+    assert result["assessed_customers"] == 1
+
+    assert Decimal(
+        result["total_contract_value_usd"]
+    ) == Decimal("24000")
+
+    assert result["average_health_score"] == 100
+    assert result["average_onboarding_progress"] == 0
+    assert result["health_distribution"]["on_track"] == 1
+
+
+def test_portfolio_summary_reflects_task_updates():
+    from datetime import date
+
+    created = client.post(
+        "/webhooks/deal-closed",
+        json=make_deal_event(
+            start_date=date.today().isoformat()
+        )
+    )
+
+    assert created.status_code == 201
+
+    customer = created.json()["customer"]
+    customer_id = customer["id"]
+    task_id = customer["onboarding"]["tasks"][0]["id"]
+
+    updated = client.patch(
+        f"/customers/{customer_id}/tasks/{task_id}",
+        json={"status": "completed"}
+    )
+
+    assert updated.status_code == 200
+
+    response = client.get("/portfolio/summary")
+
+    assert response.status_code == 200
+
+    result = response.json()
+
+    assert result["average_onboarding_progress"] == 17
+    assert result["average_health_score"] == 100
