@@ -287,7 +287,7 @@ curl -s "$API/portfolio/summary" | pretty
 
 Switch to **http://127.0.0.1:8000/docs**: show the 10 endpoints, the documented signature headers on the webhook, and its 201/200/401/422/503 responses.
 
-> *"To be clear about what this is: a rule-based prototype with a simulated CRM, not an AI product or a live integration. It's backed by 195 automated tests that run in CI. Next steps would be completion timestamps, a real database and authentication for the CSM endpoints."*
+> *"To be clear about what this is: a rule-based prototype with a simulated CRM, not an AI product or a live integration. It's backed by 211 automated tests that run in CI. Next steps would be completion timestamps, a real database and authentication for the CSM endpoints."*
 
 ---
 
@@ -320,7 +320,7 @@ esac
 |---|---|
 | *Is this AI?* | No. These are deterministic rules (README sections 6–7), so every score is explainable and reproducible. |
 | *Does it connect to HubSpot?* | No. The CRM is simulated, using a custom HMAC-signed webhook protocol (README section 8). |
-| *What stops someone faking a deal?* | An HMAC-SHA256 signature over the raw body plus a 5-minute timestamp window, checked both before and after the body upload. Unsigned calls get 401 before any data is touched. |
+| *What stops someone faking a deal?* | An HMAC-SHA256 signature over the raw body plus a 5-minute timestamp window, checked before and after the body upload; an upload that stalls is cut off with 401 when the window closes. Unsigned calls get 401 before any data is touched. |
 | *What if the CRM sends the event twice?* | Idempotent by `deal_id`: the second call returns the existing customer with `created: false`. |
 | *Why did Harbor & Pine's score go from 15 to 50?* | The −25 missed-go-live penalty and one −10 overdue penalty were removed once the go-live task was completed. |
 | *Who wrote the code?* | It was built with AI assistance (Claude Code) under my direction. See "Development approach" in the README. |

@@ -14,10 +14,14 @@ Protocol, version v1:
 A request is accepted only if the secret is configured, both headers are
 present and well-formed, the timestamp is within five minutes of the server
 clock (in either direction), and the signature matches. Freshness is checked
-both before the body is read and again after it has been received and
-verified, so a slow upload cannot finish outside the window.
+before the body is read and again after it has been received and verified,
+and the body read itself is limited to the time left in the window, so a
+slow upload cannot finish outside the window and a stalled upload is
+rejected (401) when the window closes instead of staying pending.
 """
 
+import asyncio
+import contextlib
 import hashlib
 import hmac
 import os
@@ -64,6 +68,48 @@ def is_fresh(timestamp: str) -> bool:
     return abs(age_seconds) <= TIMESTAMP_TOLERANCE_SECONDS
 
 
+def remaining_freshness_seconds(timestamp: str) -> float:
+    """Seconds until the timestamp leaves the window.
+
+    The window closes when the age passes +300 s. A future-dated timestamp
+    (negative age, allowed down to -300 s) therefore has up to 600 s left.
+    """
+    age_seconds = time.time() - int(timestamp)
+
+    return TIMESTAMP_TOLERANCE_SECONDS - age_seconds
+
+
+async def read_body_within(
+    request: Request,
+    timeout_seconds: float
+) -> bytes | None:
+    """Read the whole body, or return None if it takes too long.
+
+    asyncio.wait (not wait_for) is used so that a body that is already
+    available is still returned when the deadline is exactly now
+    (timeout 0): wait_for would cancel it before it ran.
+    """
+    read = asyncio.ensure_future(request.body())
+
+    try:
+        done, _ = await asyncio.wait({read}, timeout=max(timeout_seconds, 0))
+
+        if read in done:
+            return read.result()
+
+        return None
+    finally:
+        # Runs on timeout and also if this coroutine is itself cancelled
+        # (asyncio.wait does not cancel what it waits on), so the read task
+        # is never left running as an orphan. The caller's own cancellation
+        # still propagates after this block.
+        if not read.done():
+            read.cancel()
+
+            with contextlib.suppress(asyncio.CancelledError):
+                await read
+
+
 def reject(detail: str) -> HTTPException:
     return HTTPException(status_code=401, detail=detail)
 
@@ -101,7 +147,15 @@ async def verify_webhook_signature(request: Request) -> bytes:
     if not SIGNATURE_PATTERN.fullmatch(signature):
         raise reject("Malformed webhook signature")
 
-    body = await request.body()
+    # Bound the read by the time left in the window, so a stalled upload is
+    # rejected when the window closes instead of staying pending.
+    body = await read_body_within(
+        request,
+        remaining_freshness_seconds(timestamp)
+    )
+
+    if body is None:
+        raise reject("Webhook timestamp expired before the body was received")
 
     expected = compute_signature(secret, timestamp, body)
 

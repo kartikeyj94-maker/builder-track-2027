@@ -1255,11 +1255,20 @@ def fake_clock(monkeypatch):
     return clock
 
 
-def post_webhook_in_chunks(chunks, headers, before_chunk=None):
+def post_webhook_in_chunks(
+    chunks,
+    headers,
+    before_chunk=None,
+    stall_after=None,
+    guard_seconds=None
+):
     """Send a POST to the webhook as a chunked upload via raw ASGI.
 
     before_chunk(index) runs just before each chunk is handed to the app,
-    which is where a test simulates upload delay. Returns
+    which is where a test simulates upload delay. stall_after=n makes the
+    sender go silent forever after n chunks (a stalled upload).
+    guard_seconds bounds the whole request in real time, so a server that
+    never answers fails the test instead of hanging the test run. Returns
     (status, json_body, chunks_delivered).
     """
     import asyncio
@@ -1269,6 +1278,8 @@ def post_webhook_in_chunks(chunks, headers, before_chunk=None):
 
     async def receive():
         nonlocal delivered
+        if stall_after is not None and delivered >= stall_after:
+            await asyncio.Event().wait()  # never set: the upload stalls
         if delivered < len(chunks):
             if before_chunk is not None:
                 before_chunk(delivered)
@@ -1302,7 +1313,19 @@ def post_webhook_in_chunks(chunks, headers, before_chunk=None):
         "server": ("testserver", 80)
     }
 
-    asyncio.run(app(scope, receive, send))
+    if guard_seconds is None:
+        asyncio.run(app(scope, receive, send))
+    else:
+        async def guarded():
+            await asyncio.wait_for(app(scope, receive, send), guard_seconds)
+
+        try:
+            asyncio.run(guarded())
+        except TimeoutError:
+            pytest.fail(
+                f"no response within {guard_seconds}s: the request is still "
+                "waiting for a stalled body"
+            )
 
     status = next(
         message["status"] for message in sent
@@ -1425,6 +1448,221 @@ def test_webhook_expired_timestamp_rejected_before_body_is_read(
     assert status == 401
     assert delivered == 0
     assert_no_customer_written(tmp_path)
+
+
+# ---------------------------------------------------------------------------
+# Stalled uploads must be rejected when the freshness window closes, not
+# left pending (Proofline warning on webhook_auth.py, reintroduced thread).
+#
+# The body read is bounded by the time left in the window. Tests use the
+# fake clock to choose that time; 0 s means "already at the deadline", so
+# the stall is rejected immediately with no real waiting. guard_seconds
+# makes a test fail, rather than hang, if the read is not bounded.
+# ---------------------------------------------------------------------------
+
+STALL_GUARD_SECONDS = 2
+
+
+@pytest.mark.parametrize(
+    "age_seconds, remaining",
+    [
+        (0, 300),
+        (150, 150),
+        (299.5, 0.5),
+        (300, 0),
+        (-120, 420),
+        (-300, 600),
+    ],
+    ids=[
+        "just-signed", "half-way", "half-second-left", "at-deadline",
+        "future-dated", "max-future-dated"
+    ]
+)
+def test_remaining_freshness_window(fake_clock, age_seconds, remaining):
+    import app.webhook_auth as webhook_auth
+
+    fake_clock.now = FAKE_NOW + age_seconds
+
+    # A future-dated timestamp (negative age) stays fresh until its age
+    # passes +300 s, so it can have up to 600 s left.
+    assert webhook_auth.remaining_freshness_seconds(str(FAKE_NOW)) == remaining
+
+
+def test_webhook_rejects_upload_that_stalls_past_the_deadline(
+    tmp_path,
+    fake_clock
+):
+    chunks, headers = signed_chunked_upload(FAKE_NOW - 300)
+
+    status, payload, delivered = post_webhook_in_chunks(
+        chunks,
+        headers,
+        stall_after=1,
+        guard_seconds=STALL_GUARD_SECONDS
+    )
+
+    assert status == 401
+    assert payload == {
+        "detail": "Webhook timestamp expired before the body was received"
+    }
+    assert delivered == 1
+    assert_no_customer_written(tmp_path)
+
+
+def test_webhook_stall_timer_fires_for_a_positive_deadline(
+    tmp_path,
+    fake_clock
+):
+    # 0.05 s left: proves the real timer path, not only the 0 s case.
+    chunks, headers = signed_chunked_upload(FAKE_NOW)
+    fake_clock.now = FAKE_NOW + 299.95
+
+    status, _, delivered = post_webhook_in_chunks(
+        chunks,
+        headers,
+        stall_after=1,
+        guard_seconds=STALL_GUARD_SECONDS
+    )
+
+    assert status == 401
+    assert delivered == 1
+    assert_no_customer_written(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "age_seconds, expected_deadline",
+    [(0, 300), (299.5, 0.5), (300, 0), (-120, 420), (-300, 600)],
+    ids=[
+        "just-signed", "half-second-left", "at-deadline",
+        "future-dated", "max-future-dated"
+    ]
+)
+def test_webhook_body_read_is_bounded_by_remaining_window(
+    monkeypatch,
+    fake_clock,
+    age_seconds,
+    expected_deadline
+):
+    import app.webhook_auth as webhook_auth
+
+    deadlines = []
+    real_read = webhook_auth.read_body_within
+
+    async def spy(request, timeout_seconds):
+        deadlines.append(timeout_seconds)
+        return await real_read(request, timeout_seconds)
+
+    monkeypatch.setattr(webhook_auth, "read_body_within", spy)
+
+    # Timestamps are whole seconds, so move the clock to set the age.
+    chunks, headers = signed_chunked_upload(FAKE_NOW)
+    fake_clock.now = FAKE_NOW + age_seconds
+    status, _, _ = post_webhook_in_chunks(chunks, headers)
+
+    # Every case here is inside the window and uploads instantly, so it is
+    # accepted, including exactly at the deadline (age 300 s).
+    assert status == 201
+    assert deadlines == [expected_deadline]
+
+
+def test_webhook_stall_rejection_leaves_existing_customer_untouched(
+    tmp_path,
+    monkeypatch,
+    fake_clock
+):
+    import copy
+
+    event = make_deal_event()
+    existing = {
+        "id": "existing-customer",
+        "deal_id": event["deal_id"],
+        "company": "Existing Co",
+        "owner": "Existing Owner",
+        "contract_value_usd": 1000,
+        "onboarding": None
+    }
+    customers[existing["id"]] = existing
+    before = copy.deepcopy(dict(customers))
+
+    saves = []
+    monkeypatch.setattr(main, "save_customers", saves.append)
+
+    chunks, headers = signed_chunked_upload(FAKE_NOW - 300)
+    status, payload, _ = post_webhook_in_chunks(
+        chunks,
+        headers,
+        stall_after=1,
+        guard_seconds=STALL_GUARD_SECONDS
+    )
+
+    # Same deal_id as the stored customer: a non-stalled request would get
+    # 200 with that customer. A stalled one learns nothing and changes nothing.
+    assert status == 401
+    assert set(payload) == {"detail"}
+    assert dict(customers) == before
+    assert saves == []
+    assert not (tmp_path / "customer_records.json").exists()
+
+
+def test_read_body_within_cancels_its_read_when_cancelled_from_outside():
+    # If the caller is cancelled (for example the client disconnects or the
+    # server shuts down), the child body-read task must be cancelled and
+    # awaited too, not left running as an orphan.
+    import asyncio
+    import app.webhook_auth as webhook_auth
+
+    events = []
+
+    class StalledRequest:
+        async def body(self):
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                events.append("read cancelled")
+                raise
+
+    async def scenario():
+        caller = asyncio.create_task(
+            webhook_auth.read_body_within(StalledRequest(), 600)
+        )
+
+        for _ in range(3):
+            await asyncio.sleep(0)  # let the caller start its read
+
+        caller.cancel()
+
+        with pytest.raises(asyncio.CancelledError):
+            await caller
+
+        leftover = [
+            task for task in asyncio.all_tasks()
+            if task is not asyncio.current_task()
+        ]
+
+        return list(events), leftover
+
+    events_at_cancel, leftover = asyncio.run(scenario())
+
+    assert events_at_cancel == ["read cancelled"]
+    assert leftover == []
+
+
+def test_webhook_accepts_complete_upload_after_a_stall_test(fake_clock):
+    # The stall rejection must not leave shared state that breaks the
+    # next, normal delivery.
+    chunks, headers = signed_chunked_upload(FAKE_NOW - 300)
+    stalled, _, _ = post_webhook_in_chunks(
+        chunks,
+        headers,
+        stall_after=1,
+        guard_seconds=STALL_GUARD_SECONDS
+    )
+    chunks, headers = signed_chunked_upload(FAKE_NOW)
+    status, payload, _ = post_webhook_in_chunks(chunks, headers)
+
+    assert stalled == 401
+    assert status == 201
+    assert payload["created"] is True
 
 
 # ---------------------------------------------------------------------------
