@@ -2,7 +2,7 @@
 
 An end-to-end walkthrough of the Customer Onboarding & Health Engine using **fictional** customers. It shows the full story: a CRM deal closes → onboarding starts automatically → risk is detected and explained → the CSM gets a prioritised to-do list → leadership sees the portfolio.
 
-All commands and outputs below were rehearsed from a fresh clone of commit `5c68284` on 2026-12-07, and re-run after the Proofline findings 3–4 fixes. Dates, IDs and the "today" used for scoring will differ on your run; scores and actions will match.
+All commands and outputs below were rehearsed from a fresh clone of commit `5c68284` on 2026-12-07, re-run after the Proofline findings 3–4 fixes, and re-run with the isolated demo copy (finding 5). Dates, IDs and the "today" used for scoring will differ on your run; scores and actions will match.
 
 **Remember while presenting:** the intelligence is **rule-based** (no LLM), and the CRM is **simulated** (you play the CRM by sending signed events).
 
@@ -31,20 +31,40 @@ All commands and outputs below were rehearsed from a fresh clone of commit `5c68
 
 ## Before the demo (2 minutes, not timed)
 
-**Prerequisites:** complete [README section 10](README.md#10-local-installation-and-setup) once (clone, create `.venv`, `pip install -r requirements.txt`). You also need `curl`, `openssl` and `python3` (preinstalled on macOS). Port 8000 must be free.
+**Prerequisites:** complete [README section 10](README.md#10-local-installation-and-setup) once (clone, create `.venv`, `pip install -r requirements.txt`). You also need `curl`, `openssl` and `python3` (preinstalled on macOS). Port 8000 must be free (stop any other copy of the server first).
 
-**Terminal 1: start from an empty portfolio and run the server**
+**Terminal 1: run the server from a throwaway copy (empty portfolio)**
+
+The demo never moves, reads or writes your own `data/customer_records.json`. Instead, it copies the app code (`app/` and `portfolio_engine.py`, no data) into a new, uniquely named folder created with `mktemp -d` in your system temp directory, and runs the server from there. The demo starts with an empty portfolio and every demo record stays in that folder.
+
+Once per terminal:
 
 ```bash
 cd customer-onboarding-engine
 source .venv/bin/activate
-
-# Keep your existing local data safe (the file is git-ignored)
-[ -f data/customer_records.json ] && mv data/customer_records.json data/customer_records.backup.json
-
 export WEBHOOK_SECRET="demo-only-secret-change-me"
-python -m uvicorn app.main:app
 ```
+
+Start the demo:
+
+```bash
+if [ -n "${DEMO_DIR:-}" ] && [ -d "$DEMO_DIR" ]; then
+  echo "A demo copy from this terminal still exists: $DEMO_DIR"
+  echo "Run the cleanup block in 'After the demo' first. Nothing was changed."
+else
+  # mktemp -d creates a brand-new folder with a random name, so setup
+  # never reuses or deletes an existing folder.
+  DEMO_DIR="$(mktemp -d "${TMPDIR:-/tmp}/customer-onboarding-demo.XXXXXX")" \
+    && touch "$DEMO_DIR/.demo-copy" \
+    && cp -R app portfolio_engine.py "$DEMO_DIR/" \
+    && echo "Demo copy for this session: $DEMO_DIR" \
+    && (cd "$DEMO_DIR" && python -m uvicorn app.main:app)
+fi
+```
+
+**Interrupted, restarting or repeating?** In terminal 1, stop the server (`Ctrl+C`), run the cleanup block from [After the demo](#after-the-demo), then the start block again. You get a fresh, empty portfolio in a new folder. Your own data is not involved at any point, so there is nothing to restore. If you closed terminal 1 instead, see the note under [After the demo](#after-the-demo).
+
+**Used an earlier version of this guide?** It moved your data to `data/customer_records.backup.json`. The steps above never touch that file. Inspect it before restoring it yourself: if an earlier demo was interrupted and restarted, it may contain demo records rather than your original data.
 
 **Terminal 2: load the demo helpers** (paste once)
 
@@ -273,12 +293,26 @@ Switch to **http://127.0.0.1:8000/docs**: show the 10 endpoints, the documented 
 
 ## After the demo
 
-Stop the server in terminal 1 (`Ctrl+C`), then remove the demo data and restore yours:
+Stop the server in terminal 1 (`Ctrl+C`), then, **in the same terminal**, delete this session's demo copy. The block deletes only the folder stored in `DEMO_DIR` by the start block, and only if it is a demo folder (its name and the `.demo-copy` marker both match). It is safe to run more than once. There is nothing to restore: your own data was never moved.
 
 ```bash
-rm -f data/customer_records.json
-[ -f data/customer_records.backup.json ] && mv data/customer_records.backup.json data/customer_records.json
+case "${DEMO_DIR:-}" in
+  */customer-onboarding-demo.??????)
+    if [ ! -e "$DEMO_DIR" ]; then
+      echo "Demo copy already gone: $DEMO_DIR" && unset DEMO_DIR
+    elif [ -d "$DEMO_DIR" ] && [ -f "$DEMO_DIR/.demo-copy" ]; then
+      rm -rf "$DEMO_DIR" && echo "Removed demo copy: $DEMO_DIR" && unset DEMO_DIR
+    else
+      echo "$DEMO_DIR has no .demo-copy marker. Nothing was removed."
+    fi
+    ;;
+  *)
+    echo "DEMO_DIR does not point to a demo copy. Nothing was removed."
+    ;;
+esac
 ```
+
+**Closed terminal 1 before cleaning up?** The copy stays in your temp folder (the OS clears it eventually). To remove it now, open a terminal, set `DEMO_DIR` to the path that was printed as "Demo copy for this session", and run the cleanup block. Running `ls -d "${TMPDIR:-/tmp}"/customer-onboarding-demo.*` lists any copies left behind.
 
 ## Likely questions
 

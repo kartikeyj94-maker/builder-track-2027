@@ -260,11 +260,11 @@ export WEBHOOK_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))
 python -m uvicorn app.main:app --reload           # http://127.0.0.1:8000
 ```
 
-**Data.** Customers are stored in `data/customer_records.json`, which is git-ignored and created on first write. To start from an empty portfolio, move it aside while the server is stopped, for example `mv data/customer_records.json data/customer_records.backup.json`, and move it back afterwards.
+**Data.** Customers are stored in `data/customer_records.json`, which is git-ignored and created on first write. The location is fixed relative to the code (no setting changes it). Don't rename or move this file to get an empty portfolio for a demo: an interrupted or repeated run can then overwrite your backup with demo records. Instead, run the server from a throwaway copy of the app, as described in [DEMO.md](DEMO.md#before-the-demo-2-minutes-not-timed). The copy starts empty and never touches this file.
 
 ## 11. Swagger API demonstration
 
-With the server running, open **http://127.0.0.1:8000/docs**.
+With the server running, open **http://127.0.0.1:8000/docs**. Steps 2, 4 and 6 create and change records. To keep them out of your own data, start the server from the throwaway demo copy in [DEMO.md](DEMO.md#before-the-demo-2-minutes-not-timed) rather than with the command in section 10.
 
 1. **`GET /health`** → *Try it out* → *Execute*: `{"status": "healthy"}`.
 2. **`POST /customers`**: create `{"company": "Lumen Ridge Health", "owner": "Sam Okafor", "contract_value_usd": 60000}` and copy the returned `id`.
@@ -338,7 +338,7 @@ Service tests by file: `test_api.py` 128 · `test_health.py` 23 · `test_actions
 
 ## Five-minute product demo
 
-A scripted, end-to-end demo with fictional customers is in **[DEMO.md](DEMO.md)**. Every command and output in it was rehearsed from a fresh clone of commit `5c68284`, and re-run after the Proofline findings 3–4 fixes.
+A scripted, end-to-end demo with fictional customers is in **[DEMO.md](DEMO.md)**. Every command and output in it was rehearsed from a fresh clone of commit `5c68284`, re-run after the Proofline findings 3–4 fixes, and re-run from the isolated demo copy after finding 5.
 
 ## Development approach
 
