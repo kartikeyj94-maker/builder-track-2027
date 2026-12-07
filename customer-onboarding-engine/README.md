@@ -12,6 +12,9 @@ Independent (unaffiliated), fictional-data GTM engineering portfolio project. **
 > | **CRM integration** | A **simulated** CRM: you send signed `deal-closed` events yourself (curl or the demo helpers). | No live HubSpot, Salesforce or other CRM connection. The webhook signature format is a custom protocol, not a vendor's. |
 > | **Maturity** | A local prototype with atomic JSON-file storage and automated tests. | Not production-ready: single process, no user authentication on most endpoints, no deployment. |
 > | **Authorship** | Code written with **AI assistance** (Claude Code) under the author's direction, including the review remediation in PR #10. | Not a claim of independent proficiency. See [Development approach](#development-approach). |
+> | **Status** | Merged to `main` through [PR #9](https://github.com/kartikeyj94-maker/builder-track-2027/pull/9) and [PR #10](https://github.com/kartikeyj94-maker/builder-track-2027/pull/10); [main CI passing](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/47914623370); end-to-end [demo](DEMO.md) run personally by the author. | Not deployed anywhere and not used by real customers. |
+
+**Product documents:** [Product Requirements Document (PRD)](PRD.md) · [Product Development Report (PDR)](PDR.md) · [Five-minute demo (DEMO)](DEMO.md)
 
 ---
 
@@ -299,7 +302,7 @@ Tests save to temporary files and use a test-only webhook secret, so they never 
 
 ## 13. Verified test counts
 
-Verified locally on 2026-12-08 on `feature/customer-intelligence`, after the stalled-upload fix (body read bounded by the freshness window). The previous totals (185 / 195 / 220) passed in GitHub Actions at `c5a6c01`.
+Verified on `main` at merge commit `6ee9817` (PR #10): the [GitHub Actions run 47914623370](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/47914623370) passed all three jobs, and the counts below were re-run locally on 2026-12-08.
 
 | Scope | Command | Tests |
 |---|---|---|
@@ -341,15 +344,20 @@ Service tests by file: `test_api.py` 144 · `test_health.py` 23 · `test_actions
 
 A scripted, end-to-end demo with fictional customers is in **[DEMO.md](DEMO.md)**. Every command and output in it was rehearsed from a fresh clone of commit `5c68284`, re-run after the Proofline findings 3–4 fixes, and re-run from the isolated demo copy after finding 5.
 
+**Personally demonstrated.** The author ran all six scenes themselves in Terminal and Swagger, from the isolated demo copy, and the results matched the script: 3 customers, $144,000 total contract value, $36,000 at risk, average health 76.67, 5 overdue tasks, 1 blocked task, and the Swagger page loading (HTTP 200).
+
 ## Development approach
 
 Kept deliberately separate, per the author's working rules:
 
 | | Status |
 |---|---|
-| **Code written with AI assistance** | All of the FastAPI service in `app/` and `tests/`, plus the PR #10 review remediation (webhook HMAC authentication, the go-live rule fix and their regression tests), was written with Claude Code under the author's direction and review. |
-| **External automated review** | Proofline (an automated code-review bot) on PR #10. The two findings were remediated with tests written first, and CI passed. A Proofline re-review of the fixes is pending. |
-| **Independently demonstrated skills** | Not yet assessed for this milestone. This section will be updated after the author can explain, modify and debug the implementation without assistance. |
+| **AI-assisted development** | All of the FastAPI service in `app/` and `tests/`, all review remediation in PR #9 and PR #10, and this documentation were written with Claude Code under the author's direction and review. |
+| **External automated review** | Proofline (an automated code-review bot) raised 14 review threads: 8 on PR #9 and 6 on PR #10. Code findings were fixed with regression tests; the demo-safety finding (a documentation fix) was checked with scripted rerun and interruption scenarios. All 14 threads are resolved. Proofline explicitly confirmed 13 of the 14 fixes (all 8 on PR #9, 5 of 6 on PR #10); the demo-safety fix (PR #10 finding 5) is supported by scripted verification and its resolved thread. |
+| **Personally demonstrated application operation** | The author ran the complete [five-minute demo](DEMO.md) end to end (see [above](#five-minute-product-demo)). This shows the author can operate and present the product. It is not evidence of coding proficiency. |
+| **Independent coding proficiency** | **Still under development.** An independent assessment started (webhook request flow, atomic storage); the answers so far were AI-assisted, and the assessment is paused. Explaining the webhook authentication order and atomic persistence without help are skills still to practise. |
+
+**Evidence:** [PR #9](https://github.com/kartikeyj94-maker/builder-track-2027/pull/9) (merged 2026-12-06) · [PR #10](https://github.com/kartikeyj94-maker/builder-track-2027/pull/10) (merged 2026-12-07) · [main CI run 47914623370](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/47914623370) · [DEMO.md](DEMO.md) · [PRD.md](PRD.md) · [PDR.md](PDR.md)
 
 ## Earlier prototypes in this folder
 
