@@ -1,23 +1,206 @@
-# Customer Onboarding & CRM Health Engine
+# Customer Onboarding & Health Engine
 
-Independent, fictional-data Python and RevOps portfolio project. **Not affiliated with any organization named in earlier project drafts.**
+A FastAPI prototype that turns a closed sales deal into a tracked customer onboarding plan, scores each customer's onboarding health with explainable rules, recommends prioritised actions for Customer Success Managers (CSMs), and rolls everything up into a portfolio view.
 
-## Two working prototypes
+Independent (unaffiliated), fictional-data GTM engineering portfolio project. **Not affiliated with any organization named in earlier project drafts.** All company names, people and deal IDs in this repository and its demo are fictional.
 
-### Customer onboarding and portfolio health
+> **What this is and is not**
+>
+> | | This project | Not this |
+> |---|---|---|
+> | **Intelligence** | Deterministic, rule-based scoring and recommendations. The same input always gives the same output, and every score comes with its reasons. | No LLM, machine learning or statistical model is used anywhere. |
+> | **CRM integration** | A **simulated** CRM: you send signed `deal-closed` events yourself (curl or the demo helpers). | No live HubSpot, Salesforce or other CRM connection. The webhook signature format is a custom protocol, not a vendor's. |
+> | **Maturity** | A local prototype with atomic JSON-file storage and automated tests. | Not production-ready: single process, no user authentication on most endpoints, no deployment. |
+> | **Authorship** | Code written with **AI assistance** (Claude Code) under the author's direction, including the review remediation in PR #10. | Not a claim of independent proficiency. See [Development approach](#development-approach). |
 
-[portfolio_engine.py](portfolio_engine.py) processes customer onboarding tasks, calculates progress and classifies portfolio health. [test_portfolio.py](test_portfolio.py) contains **7 automated test functions**.
+---
 
-Run locally from this folder:
+## Contents
 
-```bash
-python3 portfolio_engine.py
-python3 -m pytest test_portfolio.py -q
+1. [Business problem and target users](#1-business-problem-and-target-users)
+2. [Capabilities and value proposition](#2-capabilities-and-value-proposition)
+3. [REST API (10 endpoints)](#3-rest-api-10-endpoints)
+4. [Architecture](#4-architecture)
+5. [Customer onboarding lifecycle](#5-customer-onboarding-lifecycle)
+6. [Explainable health scoring](#6-explainable-health-scoring)
+7. [Prioritised CSM recommendations](#7-prioritised-csm-recommendations)
+8. [Simulated CRM webhook: authentication and idempotency](#8-simulated-crm-webhook-authentication-and-idempotency)
+9. [Portfolio intelligence](#9-portfolio-intelligence)
+10. [Local installation and setup](#10-local-installation-and-setup)
+11. [Swagger API demonstration](#11-swagger-api-demonstration)
+12. [Automated testing and CI](#12-automated-testing-and-ci)
+13. [Verified test counts](#13-verified-test-counts)
+14. [Known limitations and future improvements](#14-known-limitations-and-future-improvements)
+- [Five-minute product demo](#five-minute-product-demo)
+- [Development approach](#development-approach)
+- [Earlier prototypes in this folder](#earlier-prototypes-in-this-folder)
+
+---
+
+## 1. Business problem and target users
+
+**The problem.** The handover from Sales to Customer Success is where many B2B customers first get a bad experience. A deal closes in the CRM, but:
+
+- onboarding starts late or inconsistently because someone has to set it up by hand;
+- slipping tasks are noticed only when the customer complains;
+- CSMs juggle many accounts without a clear "what should I do first?";
+- leaders cannot see which contract value is at risk across the portfolio.
+
+**Target users.**
+
+| User | What they need |
+|---|---|
+| **CSM / onboarding manager** | A plan created automatically when a deal closes, and a ranked list of what to do next for each customer. |
+| **CS / RevOps leader** | A portfolio view: health distribution, at-risk contract value, overdue and blocked work, missed go-lives. |
+| **RevOps / GTM engineer** | A small, testable service that shows how CRM events can drive post-sales workflows. |
+
+## 2. Capabilities and value proposition
+
+| Capability | What it does | Value |
+|---|---|---|
+| **Event-driven onboarding** | A signed `deal-closed` event creates the customer and a 6-task, 14-day onboarding plan. | No manual setup; every new customer starts the same way. |
+| **Explainable health scoring** | A 0–100 score with a status and a plain-language reason for every point deducted. | CSMs can see *why* a customer is at risk, not just that it is. |
+| **Prioritised recommendations** | Ranked actions (critical → low) tied to specific tasks and the customer owner. | A clear "do this first" list per account. |
+| **Portfolio intelligence** | Totals, health distribution, at-risk contract value, risk counts. | Leadership visibility in one call. |
+| **Safe event intake** | HMAC-signed webhooks, idempotent by deal ID, thread-safe, atomic writes. | Forged events are rejected and CRM retries don't create duplicates. |
+
+## 3. REST API (10 endpoints)
+
+| # | Method | Path | Description |
+|---|---|---|---|
+| 1 | `GET` | `/health` | Service liveness check. Returns `{"status": "healthy"}`. (Not customer health.) |
+| 2 | `POST` | `/customers` | Create a customer (`company`, `owner`, `contract_value_usd`). Returns `201`. |
+| 3 | `GET` | `/customers` | List all customers. |
+| 4 | `GET` | `/customers/{customer_id}` | Get one customer, including its onboarding plan. `404` if unknown. |
+| 5 | `POST` | `/customers/{customer_id}/onboarding` | Generate the onboarding plan from a `start_date`. `409` if a plan already exists. |
+| 6 | `PATCH` | `/customers/{customer_id}/tasks/{task_id}` | Update a task status: `pending`, `in_progress`, `completed` or `blocked`. Progress is recalculated. |
+| 7 | `GET` | `/customers/{customer_id}/health` | Explainable health score, status, risk counts and reasons, assessed on the server's current date (returned as `assessed_on`). |
+| 8 | `GET` | `/customers/{customer_id}/actions` | Prioritised recommended actions for the customer's owner. |
+| 9 | `POST` | `/webhooks/deal-closed` | **Simulated CRM** webhook. Requires an HMAC signature. Creates the customer and plan, idempotent by `deal_id`. |
+| 10 | `GET` | `/portfolio/summary` | Portfolio totals, health distribution, at-risk value and operational risk counts. |
+
+Input is validated at the boundary with pydantic: blank names, negative or non-finite contract values (`NaN`, `Infinity`) and out-of-range dates are rejected with `422` and never silently stored. Interactive documentation: `http://127.0.0.1:8000/docs` (see [section 11](#11-swagger-api-demonstration)).
+
+## 4. Architecture
+
+```mermaid
+flowchart LR
+    CRM["Simulated CRM<br/>(curl / demo helpers)"]
+    CSM["CSM or reviewer<br/>(Swagger UI / curl)"]
+
+    subgraph API["FastAPI app · app/main.py"]
+        AUTH["webhook_auth.py<br/>HMAC + timestamp check"]
+        ROUTES["10 REST endpoints<br/>pydantic validation · models.py"]
+        LOCK["In-memory customer store<br/>guarded by a threading.Lock"]
+    end
+
+    subgraph SERVICES["Rule-based services · app/services/"]
+        ONB["onboarding.py<br/>6-task plan · progress"]
+        HEALTH["health.py<br/>score · status · reasons"]
+        ACTIONS["actions.py<br/>prioritised actions"]
+        PORT["portfolio.py<br/>portfolio roll-up"]
+    end
+
+    STORE[("storage.py<br/>data/customer_records.json<br/>atomic write: temp file + replace")]
+
+    CRM -- "POST /webhooks/deal-closed<br/>signed" --> AUTH
+    AUTH -- "verified raw body" --> ROUTES
+    CSM -- "customers · tasks · health ·<br/>actions · portfolio" --> ROUTES
+    ROUTES --> LOCK
+    ROUTES --> ONB
+    ROUTES --> HEALTH
+    ROUTES --> ACTIONS
+    ROUTES --> PORT
+    ACTIONS --> HEALTH
+    PORT --> HEALTH
+    LOCK -- "save before publish" --> STORE
 ```
 
-### Deal-closed webhook authentication (simulated CRM protocol)
+**Key design choices**
 
-`POST /webhooks/deal-closed` (in [app/main.py](app/main.py)) only accepts events signed with a shared secret. Verification lives in [app/webhook_auth.py](app/webhook_auth.py). *AI-assisted implementation.*
+- **One source of truth for risk.** `actions.py` and `portfolio.py` both call `health.py`, so a rule fixed in one place is fixed in all three outputs.
+- **Save, then publish.** Each write builds an updated copy, saves it atomically to disk, and only then updates the in-memory store. A failed save leaves both disk and memory unchanged.
+- **One lock for every read-modify-write.** Concurrent duplicate webhooks or task updates can't interleave.
+- **Authenticate before parsing.** The webhook body is verified as raw bytes before any JSON parsing or customer lookup.
+
+## 5. Customer onboarding lifecycle
+
+```mermaid
+flowchart TD
+    A["Deal closed in CRM"] -->|signed webhook| B["Customer created<br/>(or existing one returned, same deal_id)"]
+    M["POST /customers<br/>(manual entry)"] --> N["Customer without plan<br/>health: not_assessed"]
+    N -->|"POST /customers/{id}/onboarding"| C
+    B --> C["14-day plan generated<br/>6 tasks, all pending"]
+    C --> D["Tasks progress<br/>PATCH task status"]
+    D --> E{"Health check"}
+    E -->|on track| D
+    E -->|overdue / blocked| F["Follow-up or unblock actions"]
+    F --> D
+    E -->|"target passed and<br/>go-live not completed"| G["Critical: escalate go-live"]
+    G --> D
+    D -->|"go-live task completed"| H["Customer live"]
+    H -->|all tasks completed| I["Low: schedule handover<br/>and value review"]
+```
+
+The plan template ([app/services/onboarding.py](app/services/onboarding.py)), counted in days from `start_date`:
+
+| Day | Task |
+|---|---|
+| 2 | Kickoff meeting |
+| 5 | Connect CRM |
+| 7 | Import customer data |
+| 10 | Configure workflows |
+| 12 | Train customer success team |
+| 14 | **Go-live and handover** (the go-live milestone, `GO_LIVE_TASK_TITLE`) |
+
+Progress is the percentage of completed tasks, rounded to a whole number.
+
+## 6. Explainable health scoring
+
+Rule-based, in [app/services/health.py](app/services/health.py).
+
+**Inputs.** The score is a function of two inputs: the customer's onboarding plan (task statuses, due dates, target go-live) **and an assessment date**. Whether a task is "overdue" or a go-live is "missed" depends entirely on that date. The service functions `calculate_customer_health`, `generate_recommended_actions` and `generate_portfolio_summary` take it as an `as_of` argument (tests pass fixed dates). The API endpoints pass the **server's current local date** (`date.today()`) and return it as `assessed_on`, so the same unchanged customer can score differently tomorrow.
+
+Every customer with a plan starts at **100**, and each rule that fires deducts points and adds a reason:
+
+| Rule | Penalty | Reason text |
+|---|---|---|
+| Each incomplete task past its due date | −10 | `Overdue task: <title>` |
+| Each blocked task | −20 | `Blocked task: <title>` |
+| Missed go-live (see below) | −25 | `Go-live deadline missed` |
+
+The score never goes below 0. **Status:** `on_track` ≥ 80 · `needs_attention` 50–79 · `at_risk` < 50 · `not_assessed` when there is no onboarding plan yet. A task due *today* is not overdue. A task that is blocked *and* overdue receives both penalties.
+
+### Missed go-live rule
+
+A **missed go-live** is flagged only when the target go-live date has passed **and** the `"Go-live and handover"` task (`GO_LIVE_TASK_TITLE` in [app/models.py](app/models.py)) is not completed.
+
+- A completed go-live task means the customer is live, even if other onboarding tasks are still open.
+- Open tasks are still penalised on their own: −10 per overdue task, −20 per blocked task, with a follow-up or unblock action for each.
+- **Legacy fallback:** a plan with no go-live task keeps the original rule: missed if the target date has passed and *any* task is incomplete.
+
+This rule was corrected in PR #10 after review: previously, one late internal task could trigger a critical escalation for a customer who was already live.
+
+**Example (from the demo):** a customer whose plan started 30 days ago with nothing completed scores 100 − 6×10 − 25 = **15 (`at_risk`)**. Once the go-live task is completed, it scores 100 − 5×10 = **50 (`needs_attention`)**. The escalation disappears, but the five overdue tasks stay visible.
+
+## 7. Prioritised CSM recommendations
+
+Rule-based, in [app/services/actions.py](app/services/actions.py). Every action is assigned to the customer's `owner` and sorted by priority:
+
+| Priority | Action type | When |
+|---|---|---|
+| `critical` | `escalate_go_live` | Missed go-live (section 6). |
+| `high` | `create_onboarding` | The customer has no onboarding plan. |
+| `high` | `resolve_blocker` | A task is blocked (one per task). |
+| `medium` | `follow_up_task` | A task is overdue and not blocked (one per task). |
+| `low` | `customer_handover` | Every task is completed. |
+| `low` | `monitor_progress` | Nothing else applies. |
+
+A blocked task that is also overdue produces only the `resolve_blocker` action, so the CSM doesn't see the same task twice.
+
+## 8. Simulated CRM webhook: authentication and idempotency
+
+`POST /webhooks/deal-closed` (in [app/main.py](app/main.py)) only accepts events signed with a shared secret. Verification lives in [app/webhook_auth.py](app/webhook_auth.py).
 
 This is a **custom protocol for a simulated CRM**. It is not HubSpot's (or any vendor's) real webhook format, and there is no live CRM integration.
 
@@ -26,36 +209,159 @@ This is a **custom protocol for a simulated CRM**. It is not HubSpot's (or any v
 | `X-Webhook-Timestamp` | Unix time in whole seconds, ASCII digits only |
 | `X-Webhook-Signature` | `v1=` + lowercase hex `HMAC-SHA256(key=WEBHOOK_SECRET, message=timestamp + "." + raw_body)` |
 
+**Authentication**
+
 - The signature covers the **exact raw request bytes**. The server parses the JSON only after the signature has been verified.
 - The timestamp must be within **300 seconds** of server time, in either direction.
 - Signatures are compared in constant time (`hmac.compare_digest`).
 - Responses: `401` for a missing, malformed, expired or invalid signature; `503` if `WEBHOOK_SECRET` is unset or blank (fails closed); `422` if the signature is valid but the payload is invalid.
 - An unauthenticated request never reads, creates, returns or reserves a customer record.
 
-Set the secret before starting the API. See [.env.example](.env.example). The app does not load `.env` files itself, so export the variable:
+**Idempotency.** CRMs retry webhooks. If an event's `deal_id` already exists, the endpoint returns the existing customer with `200` and `"created": false`, and its progress is untouched. A new `deal_id` returns `201` with `"created": true`. Concurrent duplicate deliveries are serialised by the lock and produce exactly one customer (covered by a test).
+
+**Signing a request yourself** (this is what the demo helper does):
 
 ```bash
-export WEBHOOK_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+BODY='{"deal_id":"DEAL-9001","company":"Bluepeak Logistics","owner":"Priya Raman","contract_value_usd":48000,"start_date":"2026-12-07"}'
+TS=$(date +%s)
+SIG="v1=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | awk '{print $NF}')"
+curl -s -X POST http://127.0.0.1:8000/webhooks/deal-closed \
+  -H "Content-Type: application/json" -H "X-Webhook-Timestamp: $TS" -H "X-Webhook-Signature: $SIG" \
+  -d "$BODY"
 ```
 
-**Limitations:**
-- One shared secret with no rotation or multiple active keys.
-- Replays of a valid request are possible within the 5-minute window. Deal-ID idempotency makes a replay return the existing record instead of creating a duplicate, but there is no nonce store.
-- No rate limiting, IP allowlisting or TLS: those belong to deployment infrastructure, which this prototype does not have.
-- The other API endpoints are not authenticated.
-- Request body size is not capped, and `Content-Type` is not enforced (the signed body must still be valid UTF-8 JSON).
+## 9. Portfolio intelligence
 
-### Missed go-live rule
+`GET /portfolio/summary` ([app/services/portfolio.py](app/services/portfolio.py)) recalculates health for every customer using one shared assessment date (the server's current date, returned as `assessed_on`):
 
-Health scoring ([app/services/health.py](app/services/health.py)) flags a **missed go-live** (−25 points, a `critical` `escalate_go_live` action, and a count in `/portfolio/summary`) only when the target go-live date has passed **and** the `"Go-live and handover"` task (`GO_LIVE_TASK_TITLE` in [app/models.py](app/models.py)) is not completed. *AI-assisted implementation.*
+| Field | Meaning |
+|---|---|
+| `total_customers`, `customers_with_onboarding`, `assessed_customers` | Portfolio size and coverage. |
+| `total_contract_value_usd`, `at_risk_contract_value_usd` | Contract value, summed as `Decimal` to avoid floating-point drift. At-risk means health status `at_risk`. |
+| `average_health_score`, `average_onboarding_progress` | Averages over customers with a plan (`null` if none). |
+| `completed_onboardings` | Customers at 100% progress. |
+| `overdue_tasks`, `blocked_tasks`, `missed_go_live` | Operational risk counts across the portfolio. |
+| `health_distribution` | Count per status: `on_track`, `needs_attention`, `at_risk`, `not_assessed`. |
 
-- A completed go-live task means the customer is live, even if other onboarding tasks are still open.
-- Open tasks are still penalised on their own: −10 per overdue task, −20 per blocked task, with a follow-up or unblock action for each.
-- **Legacy fallback:** a plan with no go-live task keeps the original rule: missed if the target date has passed and *any* task is incomplete.
+## 10. Local installation and setup
 
-**Limitations:**
-- Completion dates are not tracked, so a customer who went live *late* looks the same as one who went live on time once the task is completed.
-- The milestone is matched by exact title. A plan whose go-live task has a different title falls back to the legacy rule. A test guards that the template and the constant stay in sync.
+Requires **Python 3.13**. Run every command from this folder (`customer-onboarding-engine/`), because the app imports `portfolio_engine.py` from here.
+
+```bash
+cd customer-onboarding-engine
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt        # pinned versions
+
+# Required for the webhook (fails closed with 503 without it).
+# The app does not read .env files, so export it in this shell. See .env.example.
+export WEBHOOK_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+
+python -m uvicorn app.main:app --reload           # http://127.0.0.1:8000
+```
+
+**Data.** Customers are stored in `data/customer_records.json`, which is git-ignored and created on first write. To start from an empty portfolio, move it aside while the server is stopped, for example `mv data/customer_records.json data/customer_records.backup.json`, and move it back afterwards.
+
+## 11. Swagger API demonstration
+
+With the server running, open **http://127.0.0.1:8000/docs**.
+
+1. **`GET /health`** → *Try it out* → *Execute*: `{"status": "healthy"}`.
+2. **`POST /customers`**: create `{"company": "Lumen Ridge Health", "owner": "Sam Okafor", "contract_value_usd": 60000}` and copy the returned `id`.
+3. **`GET /customers/{customer_id}/actions`**: shows `create_onboarding`, because there is no plan yet.
+4. **`POST /customers/{customer_id}/onboarding`** with `{"start_date": "<a date about 30 days ago>"}`: every task is now overdue.
+5. **`GET /customers/{customer_id}/health`** and **`/actions`**: an `at_risk` score with reasons, and a critical go-live escalation.
+6. **`PATCH /customers/{customer_id}/tasks/{task_id}`** for the "Go-live and handover" task with `{"status": "completed"}`, then re-check health: the escalation is gone and the overdue tasks remain.
+7. **`GET /portfolio/summary`**: the roll-up.
+8. **`POST /webhooks/deal-closed`**: Swagger documents the required signature headers, but a browser can't compute an HMAC. Sending it without valid headers demonstrates the `401`. To create a customer through the webhook, use the signed terminal command in [section 8](#8-simulated-crm-webhook-authentication-and-idempotency) or the demo helpers.
+
+To try validation, `POST /customers` with `"contract_value_usd": -1` or a blank `company` returns `422`.
+
+## 12. Automated testing and CI
+
+```bash
+cd customer-onboarding-engine
+python -m pip install -r requirements.txt   # FastAPI/pydantic tests fail to import without this
+python -m pytest -q                          # everything in this folder
+python -m pytest tests -q                    # FastAPI service tests only
+python -m pytest tests/test_api.py -k webhook -q
+```
+
+Tests save to temporary files and use a test-only webhook secret, so they never write to `data/customer_records.json`. Importing the app does *read* that file at startup; the API tests then clear the in-memory store before each test.
+
+**CI.** [`.github/workflows/python-tests.yml`](../.github/workflows/python-tests.yml) runs on every push and pull request (Python 3.13, Node 22):
+
+| Job | What it runs |
+|---|---|
+| `onboarding-tests` | `pip install -r requirements.txt`, then `python -m pytest -q` in this folder |
+| `python-tests` | ICP scoring suite and CSV cleaner regression tests (other projects in this repo) |
+| `signal-tests` | JavaScript signal-scoring tests |
+
+## 13. Verified test counts
+
+Verified on 2026-12-07 at commit `5c68284`, locally and in GitHub Actions (all jobs passed on both the push and pull-request runs).
+
+| Scope | Command | Tests |
+|---|---|---|
+| **This folder** (what CI runs) | `python -m pytest -q` | **179 passed** |
+| of which: FastAPI service tests | `python -m pytest tests -q` | 169 |
+| of which: earlier learning scripts | `test_portfolio.py`, `test_practice.py` | 10 (7 + 3) |
+| **Repository-wide Python** | this folder + `icp-scoring-engine` (20) + `learning` (5) | **204 passed** |
+
+Service tests by file: `test_api.py` 112 · `test_health.py` 23 · `test_actions.py` 13 · `test_portfolio_summary.py` 11 · `test_storage.py` 10. They cover edge cases as well as the happy path: invalid and non-finite input, nested validation errors, date overflow, concurrent creates and updates, concurrent duplicate webhooks, storage failure, 47 webhook authentication and hardening cases (added in PR #10), and 14 go-live regression cases.
+
+*These numbers go stale. Re-run the commands before quoting them.*
+
+## 14. Known limitations and future improvements
+
+**Limitations**
+
+- **Rule-based only.** The weights (−10 / −20 / −25) and thresholds (80 / 50) are illustrative and not calibrated against real outcomes. There is no LLM or ML.
+- **Simulated CRM.** No live CRM connection. The webhook protocol is custom.
+- **Webhook security scope:** one shared secret with no rotation; valid requests are replayable within the 5-minute window (idempotency returns the existing record rather than duplicating it); no nonce store, rate limiting, IP allowlisting, TLS or request-size cap; `Content-Type` is not enforced (the signed body must still be valid UTF-8 JSON).
+- **Only the webhook is authenticated.** The other nine endpoints have no user authentication or authorisation.
+- **Go-live:** completion dates are not stored, so a late go-live looks the same as an on-time one once completed. The milestone is matched by exact title (a test keeps the template and constant in sync); other titles fall back to the legacy rule.
+- **The API always assesses on the server's current local date.** Results change from day to day, there's no history or trend, and a caller can't request a different `as_of` date through the API (the service functions accept one).
+- **Storage:** a single-process JSON file with an in-process lock. Not safe for multiple server processes, and there are no migrations.
+- Two non-blocking dependency deprecation warnings appear in test output.
+
+**Future improvements**
+
+- Store task completion timestamps, to distinguish late from on-time go-live and to support trends.
+- A database (e.g. SQLite/PostgreSQL) with migrations instead of a JSON file.
+- Authentication for CSM-facing endpoints, and webhook secret rotation.
+- A "live but onboarding unfinished" signal and action.
+- Configurable scoring weights, calibrated against real outcome data.
+- A read-only CSM dashboard on top of the API.
+
+---
+
+## Five-minute product demo
+
+A scripted, end-to-end demo with fictional customers is in **[DEMO.md](DEMO.md)**. Every command and output in it was rehearsed against commit `5c68284`.
+
+## Development approach
+
+Kept deliberately separate, per the author's working rules:
+
+| | Status |
+|---|---|
+| **Code written with AI assistance** | All of the FastAPI service in `app/` and `tests/`, plus the PR #10 review remediation (webhook HMAC authentication, the go-live rule fix and their regression tests), was written with Claude Code under the author's direction and review. |
+| **External automated review** | Proofline (an automated code-review bot) on PR #10. The two findings were remediated with tests written first, and CI passed. A Proofline re-review of the fixes is pending. |
+| **Independently demonstrated skills** | Not yet assessed for this milestone. This section will be updated after the author can explain, modify and debug the implementation without assistance. |
+
+## Earlier prototypes in this folder
+
+These predate the FastAPI service and are kept as learning history.
+
+### Customer onboarding and portfolio health (CLI)
+
+[portfolio_engine.py](portfolio_engine.py) processes customer onboarding tasks, calculates progress and classifies portfolio health. [test_portfolio.py](test_portfolio.py) contains **7 automated test functions**. The FastAPI service reuses its `calculate_progress` function.
+
+```bash
+python3 portfolio_engine.py      # note: writes onboarding_report.json
+python3 -m pytest test_portfolio.py -q
+```
 
 ### CSV-powered CRM Health Dashboard v1.0
 
@@ -65,14 +371,10 @@ Health scoring ([app/services/health.py](app/services/health.py)) flags a **miss
 python3 crm_health_dashboard.py
 ```
 
-**Verified mock-data output:** 5 records; **60%** owner coverage, **60%** follow-up coverage and **40%** complete required fields. An invalid follow-up value such as `unknown` raises `ValueError` rather than silently affecting KPIs.
+**Verified mock-data output** (re-checked 2026-12-07): 5 records; **60%** owner coverage, **60%** follow-up coverage and **40%** complete required fields. An invalid follow-up value such as `unknown` raises `ValueError` rather than silently affecting KPIs.
 
-**Limitations:** This is CLI output, not a web dashboard or live HubSpot integration. All records are currently counted as SQLs. It does not yet calculate overdue follow-ups or stale opportunities, or have dedicated dashboard unit tests.
+**Limitations:** This is CLI output, not a web dashboard or live HubSpot integration. All records are currently counted as SQLs. It does not yet calculate overdue follow-ups or stale opportunities, or have dedicated dashboard unit tests. Planned: lifecycle-stage validation, dated follow-up and stale-deal checks, unit tests and a portfolio-ready visual.
 
-## Additional learning artifacts
+### Additional learning artifacts
 
 The folder contains synthetic input files, CRM governance documentation, regex/error-handling practice and onboarding exercises. Some documents were initially drafted for a fictional 'Quivly' exercise; those references describe a mock scenario and **do not imply a relationship with any real company**.
-
-## Planned
-
-Better modularity, lifecycle-stage validation, dated follow-up and stale-deal checks, unit tests and a portfolio-ready visual.
