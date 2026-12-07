@@ -76,7 +76,7 @@ Independent (unaffiliated), fictional-data GTM engineering portfolio project. **
 | 6 | `PATCH` | `/customers/{customer_id}/tasks/{task_id}` | Update a task status: `pending`, `in_progress`, `completed` or `blocked`. Progress is recalculated. |
 | 7 | `GET` | `/customers/{customer_id}/health` | Explainable health score, status, risk counts and reasons, assessed on the server's current date (returned as `assessed_on`). |
 | 8 | `GET` | `/customers/{customer_id}/actions` | Prioritised recommended actions for the customer's owner. |
-| 9 | `POST` | `/webhooks/deal-closed` | **Simulated CRM** webhook. Requires an HMAC signature. Creates the customer and plan, idempotent by `deal_id`. |
+| 9 | `POST` | `/webhooks/deal-closed` | **Simulated CRM** webhook. Requires an HMAC signature. `201` creates the customer and plan; `200` returns the existing customer for a repeated `deal_id` (idempotent replay). |
 | 10 | `GET` | `/portfolio/summary` | Portfolio totals, health distribution, at-risk value and operational risk counts. |
 
 Input is validated at the boundary with pydantic: blank names, negative or non-finite contract values (`NaN`, `Infinity`) and out-of-range dates are rejected with `422` and never silently stored. Interactive documentation: `http://127.0.0.1:8000/docs` (see [section 11](#11-swagger-api-demonstration)).
@@ -214,7 +214,7 @@ This is a **custom protocol for a simulated CRM**. It is not HubSpot's (or any v
 - The signature covers the **exact raw request bytes**. The server parses the JSON only after the signature has been verified.
 - The timestamp must be within **300 seconds** of server time, in either direction. Freshness is checked **twice**: before the body is read (a stale request is refused without reading its body) and again after the body has been received and its signature verified, so a slow upload can't finish outside the window.
 - Signatures are compared in constant time (`hmac.compare_digest`).
-- Responses: `401` for a missing, malformed, expired or invalid signature; `503` if `WEBHOOK_SECRET` is unset or blank (fails closed); `422` if the signature is valid but the payload is invalid.
+- Responses: `201` new deal (`created: true`); `200` existing deal, an idempotent replay (`created: false`); `401` for a missing, malformed, expired or invalid signature; `503` if `WEBHOOK_SECRET` is unset or blank (fails closed); `422` if the signature is valid but the payload is invalid. All of these are documented in `/openapi.json`.
 - An unauthenticated request never reads, creates, returns or reserves a customer record.
 
 **Idempotency.** CRMs retry webhooks. If an event's `deal_id` already exists, the endpoint returns the existing customer with `200` and `"created": false`, and its progress is untouched. A new `deal_id` returns `201` with `"created": true`. Concurrent duplicate deliveries are serialised by the lock and produce exactly one customer (covered by a test).
@@ -299,16 +299,16 @@ Tests save to temporary files and use a test-only webhook secret, so they never 
 
 ## 13. Verified test counts
 
-Verified locally on 2026-12-07 on `feature/customer-intelligence`, after the Proofline finding 3 remediation. The previous totals (169 / 179 / 204) also passed in GitHub Actions at `5c68284`.
+Verified locally on 2026-12-07 on `feature/customer-intelligence`, after the Proofline findings 3–4 remediation. The previous totals (169 / 179 / 204) also passed in GitHub Actions at `5c68284`.
 
 | Scope | Command | Tests |
 |---|---|---|
-| **This folder** (what CI runs) | `python -m pytest -q` | **193 passed** |
-| of which: FastAPI service tests | `python -m pytest tests -q` | 183 |
+| **This folder** (what CI runs) | `python -m pytest -q` | **195 passed** |
+| of which: FastAPI service tests | `python -m pytest tests -q` | 185 |
 | of which: earlier learning scripts | `test_portfolio.py`, `test_practice.py` | 10 (7 + 3) |
-| **Repository-wide Python** | this folder + `icp-scoring-engine` (20) + `learning` (5) | **218 passed** |
+| **Repository-wide Python** | this folder + `icp-scoring-engine` (20) + `learning` (5) | **220 passed** |
 
-Service tests by file: `test_api.py` 126 · `test_health.py` 23 · `test_actions.py` 13 · `test_portfolio_summary.py` 11 · `test_storage.py` 10. They cover edge cases as well as the happy path: invalid and non-finite input, nested validation errors, date overflow, concurrent creates and updates, concurrent duplicate webhooks, storage failure, 47 webhook authentication and hardening cases, 14 go-live regression cases and 14 timestamp-freshness cases that simulate a slow body upload with a fake clock and no real sleeps (all added in PR #10).
+Service tests by file: `test_api.py` 128 · `test_health.py` 23 · `test_actions.py` 13 · `test_portfolio_summary.py` 11 · `test_storage.py` 10. They cover edge cases as well as the happy path: invalid and non-finite input, nested validation errors, date overflow, concurrent creates and updates, concurrent duplicate webhooks, storage failure, 47 webhook authentication and hardening cases, 14 go-live regression cases, 14 timestamp-freshness cases that simulate a slow body upload with a fake clock and no real sleeps, and 2 OpenAPI replay-response cases (all added in PR #10).
 
 *These numbers go stale. Re-run the commands before quoting them.*
 
@@ -338,7 +338,7 @@ Service tests by file: `test_api.py` 126 · `test_health.py` 23 · `test_actions
 
 ## Five-minute product demo
 
-A scripted, end-to-end demo with fictional customers is in **[DEMO.md](DEMO.md)**. Every command and output in it was rehearsed against commit `5c68284`.
+A scripted, end-to-end demo with fictional customers is in **[DEMO.md](DEMO.md)**. Every command and output in it was rehearsed from a fresh clone of commit `5c68284`, and re-run after the Proofline findings 3–4 fixes.
 
 ## Development approach
 

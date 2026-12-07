@@ -1427,6 +1427,44 @@ def test_webhook_expired_timestamp_rejected_before_body_is_read(
     assert_no_customer_written(tmp_path)
 
 
+# ---------------------------------------------------------------------------
+# OpenAPI replay response (Proofline finding 4).
+# ---------------------------------------------------------------------------
+
+def test_webhook_openapi_documents_replay_response():
+    operation = client.get("/openapi.json").json()[
+        "paths"]["/webhooks/deal-closed"]["post"]
+
+    responses = operation["responses"]
+    response_ref = "#/components/schemas/DealClosedResponse"
+
+    assert "200" in responses
+    assert "created=false" in responses["200"]["description"]
+    assert (
+        responses["200"]["content"]["application/json"]["schema"]["$ref"]
+        == response_ref
+    )
+    assert "created=true" in responses["201"]["description"]
+    assert (
+        responses["201"]["content"]["application/json"]["schema"]["$ref"]
+        == response_ref
+    )
+
+
+def test_webhook_replay_response_matches_documented_contract():
+    # Runtime behaviour the OpenAPI 200 entry must describe.
+    event = make_deal_event()
+
+    first = signed_post(client, event)
+    replay = signed_post(client, event)
+
+    assert first.status_code == 201
+    assert first.json()["created"] is True
+    assert replay.status_code == 200
+    assert replay.json()["created"] is False
+    assert set(replay.json()) == {"event", "deal_id", "created", "customer"}
+
+
 def test_webhook_openapi_documents_signed_request():
     from app.models import DealClosedEvent
 

@@ -320,7 +320,17 @@ def get_customer_actions(customer_id: str):
     "/webhooks/deal-closed",
     status_code=201,
     response_model=DealClosedResponse,
+    response_description=(
+        "New deal: customer and onboarding plan created (created=true)"
+    ),
     responses={
+        200: {
+            "model": DealClosedResponse,
+            "description": (
+                "Existing deal (idempotent replay): the stored customer is "
+                "returned unchanged with created=false"
+            )
+        },
         401: {"description": "Missing, malformed, expired or invalid signature"},
         422: {
             "description": "Signature valid, but the payload failed validation",

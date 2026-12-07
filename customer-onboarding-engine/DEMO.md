@@ -2,7 +2,7 @@
 
 An end-to-end walkthrough of the Customer Onboarding & Health Engine using **fictional** customers. It shows the full story: a CRM deal closes → onboarding starts automatically → risk is detected and explained → the CSM gets a prioritised to-do list → leadership sees the portfolio.
 
-All commands and outputs below were rehearsed from a fresh clone of commit `5c68284` on 2026-12-07. Dates, IDs and the "today" used for scoring will differ on your run; scores and actions will match.
+All commands and outputs below were rehearsed from a fresh clone of commit `5c68284` on 2026-12-07, and re-run after the Proofline findings 3–4 fixes. Dates, IDs and the "today" used for scoring will differ on your run; scores and actions will match.
 
 **Remember while presenting:** the intelligence is **rule-based** (no LLM), and the CRM is **simulated** (you play the CRM by sending signed events).
 
@@ -265,9 +265,9 @@ curl -s "$API/portfolio/summary" | pretty
 
 ## Scene 6 · 4:30–5:00 · Swagger and honest limits
 
-Switch to **http://127.0.0.1:8000/docs**: show the 10 endpoints, the documented signature headers on the webhook, and the 401/422/503 responses.
+Switch to **http://127.0.0.1:8000/docs**: show the 10 endpoints, the documented signature headers on the webhook, and its 201/200/401/422/503 responses.
 
-> *"To be clear about what this is: a rule-based prototype with a simulated CRM, not an AI product or a live integration. It's backed by 193 automated tests that run in CI. Next steps would be completion timestamps, a real database and authentication for the CSM endpoints."*
+> *"To be clear about what this is: a rule-based prototype with a simulated CRM, not an AI product or a live integration. It's backed by 195 automated tests that run in CI. Next steps would be completion timestamps, a real database and authentication for the CSM endpoints."*
 
 ---
 
