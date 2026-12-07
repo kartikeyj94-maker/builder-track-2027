@@ -12,7 +12,8 @@ from app.models import DealClosedEvent, DealClosedResponse
 from app.models import PortfolioSummaryResponse
 from app.services.portfolio import generate_portfolio_summary
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
+from pydantic import ValidationError
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
@@ -24,6 +25,14 @@ from app.models import (
     TaskUpdate
 )
 from app.storage import load_customers, save_customers
+from app.webhook_auth import (
+    SIGNATURE_HEADER,
+    SIGNATURE_PATTERN,
+    TIMESTAMP_HEADER,
+    TIMESTAMP_PATTERN,
+    TIMESTAMP_TOLERANCE_SECONDS,
+    verify_webhook_signature
+)
 from app.services.onboarding import (
     generate_onboarding_plan,
     calculate_onboarding_progress
@@ -310,12 +319,87 @@ def get_customer_actions(customer_id: str):
 @app.post(
     "/webhooks/deal-closed",
     status_code=201,
-    response_model=DealClosedResponse
+    response_model=DealClosedResponse,
+    responses={
+        401: {"description": "Missing, malformed, expired or invalid signature"},
+        422: {
+            "description": "Signature valid, but the payload failed validation",
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "$ref": "#/components/schemas/HTTPValidationError"
+                    }
+                }
+            }
+        },
+        503: {"description": "WEBHOOK_SECRET is not configured"}
+    },
+    # Headers and body are read inside verify_webhook_signature, not as
+    # FastAPI parameters, so describe them explicitly for /docs.
+    openapi_extra={
+        "parameters": [
+            {
+                "name": TIMESTAMP_HEADER,
+                "in": "header",
+                "required": True,
+                "description": "Unix time in whole seconds; must be within "
+                               f"{TIMESTAMP_TOLERANCE_SECONDS} seconds of server time",
+                "schema": {
+                    "type": "string",
+                    "pattern": f"^{TIMESTAMP_PATTERN.pattern}$"
+                }
+            },
+            {
+                "name": SIGNATURE_HEADER,
+                "in": "header",
+                "required": True,
+                "description": '"v1=" + hex HMAC-SHA256(WEBHOOK_SECRET, '
+                               'timestamp + "." + raw body)',
+                "schema": {
+                    "type": "string",
+                    "pattern": f"^{SIGNATURE_PATTERN.pattern}$"
+                }
+            }
+        ],
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": DealClosedEvent.model_json_schema()
+                }
+            }
+        }
+    }
 )
 def handle_deal_closed(
-    event: DealClosedEvent,
-    response: Response
+    response: Response,
+    raw_body: bytes = Depends(verify_webhook_signature)
 ):
+    # Parse the exact bytes that were signed. The body is deliberately not
+    # declared as a FastAPI parameter: that would make FastAPI read and
+    # validate it before authentication, so unsigned callers could get
+    # detailed 422 errors.
+    #
+    # Decode explicitly: if pydantic receives raw bytes, its error echoes
+    # them back, and the 422 handler crashes trying to encode invalid UTF-8.
+    try:
+        body_text = raw_body.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise RequestValidationError([{
+            "type": "json_invalid",
+            "loc": ("body",),
+            "msg": "Request body must be UTF-8 encoded JSON",
+            "input": None
+        }]) from exc
+
+    try:
+        event = DealClosedEvent.model_validate_json(body_text)
+    except ValidationError as exc:
+        raise RequestValidationError([
+            {**error, "loc": ("body", *error["loc"])}
+            for error in exc.errors(include_url=False)
+        ]) from exc
+
     with customers_lock:
 
         for customer in customers.values():

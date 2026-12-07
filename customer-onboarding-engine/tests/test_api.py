@@ -1,4 +1,9 @@
 
+import hashlib
+import hmac
+import json
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app, customers
@@ -7,6 +12,54 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 import app.main as main
 client = TestClient(app)
+
+WEBHOOK_URL = "/webhooks/deal-closed"
+
+# Fake value used only by the test suite. Not a real credential.
+TEST_WEBHOOK_SECRET = "test-only-webhook-secret-not-a-real-credential"
+
+
+def sign_webhook(
+    body: bytes,
+    timestamp: str,
+    secret: str = TEST_WEBHOOK_SECRET
+) -> str:
+    # Computed independently of app code, straight from the documented
+    # protocol: "v1=" + hex(HMAC-SHA256(secret, timestamp + "." + body))
+    signed_payload = timestamp.encode("ascii") + b"." + body
+
+    digest = hmac.new(
+        secret.encode("utf-8"),
+        signed_payload,
+        hashlib.sha256
+    ).hexdigest()
+
+    return f"v1={digest}"
+
+
+def signed_post(
+    http_client,
+    payload=None,
+    *,
+    body: bytes | None = None,
+    timestamp: str | None = None,
+    secret: str = TEST_WEBHOOK_SECRET
+):
+    if body is None:
+        body = json.dumps(payload).encode("utf-8")
+
+    if timestamp is None:
+        timestamp = str(int(time.time()))
+
+    return http_client.post(
+        WEBHOOK_URL,
+        content=body,
+        headers={
+            "Content-Type": "application/json",
+            "X-Webhook-Timestamp": timestamp,
+            "X-Webhook-Signature": sign_webhook(body, timestamp, secret)
+        }
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +71,8 @@ def reset_customers(tmp_path, monkeypatch):
         "save_customers",
         lambda records: save_customers(records, test_file)
     )
+
+    monkeypatch.setenv("WEBHOOK_SECRET", TEST_WEBHOOK_SECRET)
 
     customers.clear()
     yield
@@ -665,9 +720,9 @@ def make_deal_event(**overrides):
 
 
 def test_webhook_creates_customer_and_onboarding():
-    response = client.post(
-        "/webhooks/deal-closed",
-        json=make_deal_event()
+    response = signed_post(
+        client,
+        make_deal_event()
     )
 
     assert response.status_code == 201
@@ -694,14 +749,14 @@ def test_webhook_creates_customer_and_onboarding():
 def test_webhook_duplicate_event():
     event = make_deal_event()
 
-    first = client.post(
-        "/webhooks/deal-closed",
-        json=event
+    first = signed_post(
+        client,
+        event
     )
 
-    second = client.post(
-        "/webhooks/deal-closed",
-        json=event
+    second = signed_post(
+        client,
+        event
     )
 
     assert first.status_code == 201
@@ -717,14 +772,14 @@ def test_webhook_duplicate_event():
 
 
 def test_webhook_different_deals():
-    first = client.post(
-        "/webhooks/deal-closed",
-        json=make_deal_event()
+    first = signed_post(
+        client,
+        make_deal_event()
     )
 
-    second = client.post(
-        "/webhooks/deal-closed",
-        json=make_deal_event(
+    second = signed_post(
+        client,
+        make_deal_event(
             deal_id="DEAL-2026-002"
         )
     )
@@ -741,9 +796,9 @@ def test_webhook_different_deals():
 
 
 def test_webhook_rejects_blank_deal_id():
-    response = client.post(
-        "/webhooks/deal-closed",
-        json=make_deal_event(deal_id="   ")
+    response = signed_post(
+        client,
+        make_deal_event(deal_id="   ")
     )
 
     assert response.status_code == 422
@@ -751,9 +806,9 @@ def test_webhook_rejects_blank_deal_id():
 
 
 def test_webhook_rejects_negative_contract():
-    response = client.post(
-        "/webhooks/deal-closed",
-        json=make_deal_event(
+    response = signed_post(
+        client,
+        make_deal_event(
             contract_value_usd=-100
         )
     )
@@ -763,9 +818,9 @@ def test_webhook_rejects_negative_contract():
 
 
 def test_webhook_rejects_date_overflow():
-    response = client.post(
-        "/webhooks/deal-closed",
-        json=make_deal_event(
+    response = signed_post(
+        client,
+        make_deal_event(
             start_date="9999-12-31"
         )
     )
@@ -777,9 +832,9 @@ def test_webhook_rejects_date_overflow():
 def test_webhook_persists_customer_and_plan(tmp_path):
     from app.storage import load_customers
 
-    response = client.post(
-        "/webhooks/deal-closed",
-        json=make_deal_event()
+    response = signed_post(
+        client,
+        make_deal_event()
     )
 
     assert response.status_code == 201
@@ -796,9 +851,9 @@ def test_webhook_persists_customer_and_plan(tmp_path):
 def test_webhook_replay_preserves_progress():
     event = make_deal_event()
 
-    created = client.post(
-        "/webhooks/deal-closed",
-        json=event
+    created = signed_post(
+        client,
+        event
     )
 
     assert created.status_code == 201
@@ -814,9 +869,9 @@ def test_webhook_replay_preserves_progress():
 
     assert updated.status_code == 200
 
-    repeated = client.post(
-        "/webhooks/deal-closed",
-        json=event
+    repeated = signed_post(
+        client,
+        event
     )
 
     assert repeated.status_code == 200
@@ -835,9 +890,9 @@ def test_webhook_concurrent_duplicate_events():
         with TestClient(app) as worker_client:
             barrier.wait(timeout=10)
 
-            return worker_client.post(
-                "/webhooks/deal-closed",
-                json=make_deal_event()
+            return signed_post(
+                worker_client,
+                make_deal_event()
             )
 
     with ThreadPoolExecutor(max_workers=5) as executor:
@@ -876,9 +931,9 @@ def test_webhook_failed_storage_does_not_publish(monkeypatch):
         raise_server_exceptions=False
     ) as worker_client:
 
-        response = worker_client.post(
-            "/webhooks/deal-closed",
-            json=make_deal_event()
+        response = signed_post(
+            worker_client,
+            make_deal_event()
         )
 
         assert response.status_code == 500
@@ -886,6 +941,324 @@ def test_webhook_failed_storage_does_not_publish(monkeypatch):
         assert worker_client.get(
             "/customers"
         ).json() == []
+
+
+# ---------------------------------------------------------------------------
+# Webhook authentication regression tests (Proofline finding 1).
+# Unsigned or badly signed events must never create, reveal or reserve
+# customer records.
+# ---------------------------------------------------------------------------
+
+def assert_no_customer_written(tmp_path):
+    assert customers == {}
+    assert not (tmp_path / "customer_records.json").exists()
+
+
+def valid_webhook_headers(body: bytes) -> dict:
+    timestamp = str(int(time.time()))
+
+    return {
+        "Content-Type": "application/json",
+        "X-Webhook-Timestamp": timestamp,
+        "X-Webhook-Signature": sign_webhook(body, timestamp)
+    }
+
+
+def test_webhook_rejects_unsigned_event(tmp_path):
+    response = client.post(WEBHOOK_URL, json=make_deal_event())
+
+    assert response.status_code == 401
+    assert_no_customer_written(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "missing_header",
+    ["X-Webhook-Timestamp", "X-Webhook-Signature"]
+)
+def test_webhook_rejects_missing_auth_header(tmp_path, missing_header):
+    body = json.dumps(make_deal_event()).encode("utf-8")
+    headers = valid_webhook_headers(body)
+    del headers[missing_header]
+
+    response = client.post(WEBHOOK_URL, content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert_no_customer_written(tmp_path)
+
+
+def test_webhook_rejects_signature_from_wrong_secret(tmp_path):
+    response = signed_post(
+        client,
+        make_deal_event(),
+        secret="some-other-secret"
+    )
+
+    assert response.status_code == 401
+    assert_no_customer_written(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "mangle",
+    [
+        lambda sig: "",
+        lambda sig: "v1=",
+        lambda sig: sig.removeprefix("v1="),
+        lambda sig: "v2=" + sig.removeprefix("v1="),
+        lambda sig: "sha256=" + sig.removeprefix("v1="),
+        lambda sig: sig[:-1],
+        lambda sig: sig + "0",
+        lambda sig: "v1=" + "z" * 64,
+        lambda sig: sig.upper(),
+        lambda sig: sig + "\t",
+        # Raw Latin-1 bytes: must be rejected, never reach the ASCII encode.
+        lambda sig: ("v1=" + "\u00e9" * 64).encode("latin-1"),
+    ],
+    ids=[
+        "empty", "prefix-only", "no-prefix", "wrong-version",
+        "wrong-scheme", "too-short", "too-long", "non-hex",
+        "uppercase", "trailing-tab", "non-ascii-bytes"
+    ]
+)
+def test_webhook_rejects_malformed_signature(tmp_path, mangle):
+    body = json.dumps(make_deal_event()).encode("utf-8")
+    headers = valid_webhook_headers(body)
+    headers["X-Webhook-Signature"] = mangle(headers["X-Webhook-Signature"])
+
+    response = client.post(WEBHOOK_URL, content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert_no_customer_written(tmp_path)
+
+
+def test_webhook_rejects_tampered_body(tmp_path):
+    original = json.dumps(make_deal_event()).encode("utf-8")
+    headers = valid_webhook_headers(original)
+
+    tampered = json.dumps(
+        make_deal_event(contract_value_usd=5_000_000)
+    ).encode("utf-8")
+
+    response = client.post(WEBHOOK_URL, content=tampered, headers=headers)
+
+    assert response.status_code == 401
+    assert_no_customer_written(tmp_path)
+
+
+def test_webhook_rejects_signature_moved_to_new_timestamp(tmp_path):
+    # An attacker who captured an old request cannot refresh its timestamp
+    # without invalidating the signature.
+    body = json.dumps(make_deal_event()).encode("utf-8")
+    headers = valid_webhook_headers(body)
+    headers["X-Webhook-Timestamp"] = str(
+        int(headers["X-Webhook-Timestamp"]) - 1
+    )
+
+    response = client.post(WEBHOOK_URL, content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert_no_customer_written(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "offset_seconds",
+    [-310, 310, -3600, 86400],
+    ids=["just-expired", "just-too-future", "hour-old", "day-ahead"]
+)
+def test_webhook_rejects_timestamp_outside_tolerance(
+    tmp_path,
+    offset_seconds
+):
+    timestamp = str(int(time.time()) + offset_seconds)
+
+    response = signed_post(
+        client,
+        make_deal_event(),
+        timestamp=timestamp
+    )
+
+    assert response.status_code == 401
+    assert_no_customer_written(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "offset_seconds",
+    [-290, 0, 290],
+    ids=["old-but-allowed", "now", "slightly-future-clock-skew"]
+)
+def test_webhook_accepts_timestamp_within_tolerance(offset_seconds):
+    timestamp = str(int(time.time()) + offset_seconds)
+
+    response = signed_post(
+        client,
+        make_deal_event(),
+        timestamp=timestamp
+    )
+
+    assert response.status_code == 201
+
+
+@pytest.mark.parametrize(
+    "timestamp",
+    [
+        "", "not-a-number", "-1", "1.5", "1e9", "0x10",
+        "+1700000000", "1_700_000_000", "9" * 40,
+        # Raw Latin-1 bytes: Python's str.isdigit() and \d accept "¹²³".
+        "¹²³".encode("latin-1")
+    ],
+    ids=[
+        "empty", "text", "negative", "decimal", "exponent", "hex",
+        "plus-sign", "underscores", "huge", "superscript-digits"
+    ]
+)
+def test_webhook_rejects_malformed_timestamp(tmp_path, timestamp):
+    body = json.dumps(make_deal_event()).encode("utf-8")
+
+    response = client.post(
+        WEBHOOK_URL,
+        content=body,
+        headers={
+            "Content-Type": "application/json",
+            "X-Webhook-Timestamp": timestamp,
+            "X-Webhook-Signature": sign_webhook(body, "0")
+        }
+    )
+
+    assert response.status_code == 401
+    assert_no_customer_written(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "configured_secret",
+    [None, "", "   "],
+    ids=["unset", "empty", "whitespace"]
+)
+def test_webhook_fails_closed_without_secret(
+    tmp_path,
+    monkeypatch,
+    configured_secret
+):
+    if configured_secret is None:
+        monkeypatch.delenv("WEBHOOK_SECRET", raising=False)
+    else:
+        monkeypatch.setenv("WEBHOOK_SECRET", configured_secret)
+
+    # Even a request "signed" with the same blank secret must be refused.
+    response = signed_post(
+        client,
+        make_deal_event(),
+        secret=configured_secret or ""
+    )
+
+    assert response.status_code == 503
+    assert_no_customer_written(tmp_path)
+
+
+def test_webhook_unsigned_invalid_payload_gets_401_not_422(tmp_path):
+    # Authentication runs before validation, so unauthenticated callers
+    # learn nothing about the payload schema.
+    invalid = client.post(
+        WEBHOOK_URL,
+        json=make_deal_event(deal_id="   ")
+    )
+
+    malformed = client.post(
+        WEBHOOK_URL,
+        content=b"{not valid json",
+        headers={"Content-Type": "application/json"}
+    )
+
+    assert invalid.status_code == 401
+    assert malformed.status_code == 401
+    assert "deal_id" not in invalid.text
+    assert_no_customer_written(tmp_path)
+
+
+def test_webhook_unsigned_duplicate_does_not_reveal_customer():
+    created = signed_post(client, make_deal_event())
+
+    assert created.status_code == 201
+
+    customer = created.json()["customer"]
+
+    probe = client.post(WEBHOOK_URL, json=make_deal_event())
+
+    assert probe.status_code == 401
+    assert customer["id"] not in probe.text
+    assert customer["company"] not in probe.text
+    assert customer["owner"] not in probe.text
+    assert "customer" not in probe.json()
+
+
+def test_webhook_unsigned_event_cannot_reserve_deal_id(tmp_path):
+    squat = client.post(
+        WEBHOOK_URL,
+        json=make_deal_event(company="Attacker Shell Co")
+    )
+
+    assert squat.status_code == 401
+    assert_no_customer_written(tmp_path)
+
+    genuine = signed_post(client, make_deal_event())
+
+    assert genuine.status_code == 201
+    assert genuine.json()["created"] is True
+    assert genuine.json()["customer"]["company"] == "Acme Technologies"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"{not valid json", b"[]", b"null", b"",
+        b"\xff\xfe\xfd",
+        b"[" * 100_000 + b"]" * 100_000
+    ],
+    ids=[
+        "malformed-json", "array", "null", "empty-body",
+        "invalid-utf8", "deeply-nested"
+    ]
+)
+def test_webhook_signed_but_invalid_body_is_422(tmp_path, body):
+    # Authentication must not weaken validation: a correctly signed but
+    # invalid payload is still rejected cleanly.
+    response = signed_post(client, body=body)
+
+    assert response.status_code == 422
+    assert_no_customer_written(tmp_path)
+
+
+def test_webhook_openapi_documents_signed_request():
+    from app.models import DealClosedEvent
+
+    operation = client.get("/openapi.json").json()[
+        "paths"]["/webhooks/deal-closed"]["post"]
+
+    body = operation["requestBody"]
+
+    assert body["required"] is True
+    assert (
+        body["content"]["application/json"]["schema"]
+        == DealClosedEvent.model_json_schema()
+    )
+
+    headers = {
+        parameter["name"]: parameter
+        for parameter in operation["parameters"]
+        if parameter["in"] == "header"
+    }
+
+    assert headers["X-Webhook-Timestamp"]["required"] is True
+    assert headers["X-Webhook-Signature"]["required"] is True
+    assert (
+        headers["X-Webhook-Signature"]["schema"]["pattern"]
+        == "^v1=[0-9a-f]{64}$"
+    )
+
+    assert {"201", "401", "422", "503"} <= set(operation["responses"])
+    assert (
+        operation["responses"]["422"]["content"]["application/json"]
+        ["schema"]["$ref"]
+        == "#/components/schemas/HTTPValidationError"
+    )
 
 
 def test_portfolio_summary_empty():
@@ -918,9 +1291,9 @@ def test_portfolio_summary_after_deal_closed():
     from datetime import date
     from decimal import Decimal
 
-    created = client.post(
-        "/webhooks/deal-closed",
-        json=make_deal_event(
+    created = signed_post(
+        client,
+        make_deal_event(
             start_date=date.today().isoformat()
         )
     )
@@ -948,9 +1321,9 @@ def test_portfolio_summary_after_deal_closed():
 def test_portfolio_summary_reflects_task_updates():
     from datetime import date
 
-    created = client.post(
-        "/webhooks/deal-closed",
-        json=make_deal_event(
+    created = signed_post(
+        client,
+        make_deal_event(
             start_date=date.today().isoformat()
         )
     )
