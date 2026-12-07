@@ -1,6 +1,8 @@
 
 from datetime import date
 
+from app.models import GO_LIVE_TASK_TITLE
+
 
 OVERDUE_TASK_PENALTY = 10
 BLOCKED_TASK_PENALTY = 20
@@ -62,9 +64,27 @@ def calculate_customer_health(
         onboarding["target_go_live"]
     )
 
+    go_live_tasks = [
+        task for task in tasks
+        if task["title"] == GO_LIVE_TASK_TITLE
+    ]
+
+    if go_live_tasks:
+        # A completed go-live milestone means the customer is live, even if
+        # other tasks are still open. Those are penalised above as overdue
+        # or blocked, so they are not counted a second time here.
+        go_live_outstanding = any(
+            task["status"] != "completed"
+            for task in go_live_tasks
+        )
+    else:
+        # Legacy fallback for plans without a go-live milestone: treat the
+        # go-live as outstanding while any task is incomplete.
+        go_live_outstanding = bool(incomplete_tasks)
+
     missed_go_live = (
         target_go_live < today
-        and bool(incomplete_tasks)
+        and go_live_outstanding
     )
 
     if missed_go_live:

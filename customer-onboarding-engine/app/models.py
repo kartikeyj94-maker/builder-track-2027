@@ -9,6 +9,10 @@ from pydantic import BaseModel, Field, StringConstraints
 
 ONBOARDING_DURATION_DAYS = 14
 
+# Title of the onboarding task that marks the customer as live. Shared by the
+# plan template and health scoring; renaming it changes both together.
+GO_LIVE_TASK_TITLE = "Go-live and handover"
+
 MAX_ONBOARDING_START_DATE = (
     date.max - timedelta(days=ONBOARDING_DURATION_DAYS)
 )

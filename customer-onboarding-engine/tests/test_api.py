@@ -1261,6 +1261,59 @@ def test_webhook_openapi_documents_signed_request():
     )
 
 
+def test_completing_go_live_clears_escalation_across_api():
+    # Proofline finding 2, end to end: the API uses today's date, so start
+    # the plan 30 days ago to put every task and the target in the past.
+    from datetime import date, timedelta
+
+    customer_id = create_test_customer()
+
+    created = client.post(
+        f"/customers/{customer_id}/onboarding",
+        json={
+            "start_date": (date.today() - timedelta(days=30)).isoformat()
+        }
+    )
+
+    assert created.status_code == 201
+
+    tasks = created.json()["onboarding"]["tasks"]
+
+    before = client.get(f"/customers/{customer_id}/actions").json()
+
+    assert before["actions"][0]["action_type"] == "escalate_go_live"
+
+    go_live_task = next(
+        task for task in tasks
+        if task["title"] == "Go-live and handover"
+    )
+
+    completed = client.patch(
+        f"/customers/{customer_id}/tasks/{go_live_task['id']}",
+        json={"status": "completed"}
+    )
+
+    assert completed.status_code == 200
+
+    health = client.get(f"/customers/{customer_id}/health").json()
+
+    assert health["missed_go_live"] is False
+    assert health["overdue_tasks"] == 5
+    assert health["score"] == 50
+    assert "Go-live deadline missed" not in health["reasons"]
+
+    actions = client.get(f"/customers/{customer_id}/actions").json()
+    action_types = [action["action_type"] for action in actions["actions"]]
+
+    assert "escalate_go_live" not in action_types
+    assert action_types == ["follow_up_task"] * 5
+
+    summary = client.get("/portfolio/summary").json()
+
+    assert summary["missed_go_live"] == 0
+    assert summary["overdue_tasks"] == 5
+
+
 def test_portfolio_summary_empty():
     response = client.get("/portfolio/summary")
 

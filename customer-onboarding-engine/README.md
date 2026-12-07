@@ -45,6 +45,18 @@ export WEBHOOK_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))
 - The other API endpoints are not authenticated.
 - Request body size is not capped, and `Content-Type` is not enforced (the signed body must still be valid UTF-8 JSON).
 
+### Missed go-live rule
+
+Health scoring ([app/services/health.py](app/services/health.py)) flags a **missed go-live** (−25 points, a `critical` `escalate_go_live` action, and a count in `/portfolio/summary`) only when the target go-live date has passed **and** the `"Go-live and handover"` task (`GO_LIVE_TASK_TITLE` in [app/models.py](app/models.py)) is not completed. *AI-assisted implementation.*
+
+- A completed go-live task means the customer is live, even if other onboarding tasks are still open.
+- Open tasks are still penalised on their own: −10 per overdue task, −20 per blocked task, with a follow-up or unblock action for each.
+- **Legacy fallback:** a plan with no go-live task keeps the original rule: missed if the target date has passed and *any* task is incomplete.
+
+**Limitations:**
+- Completion dates are not tracked, so a customer who went live *late* looks the same as one who went live on time once the task is completed.
+- The milestone is matched by exact title. A plan whose go-live task has a different title falls back to the legacy rule. A test guards that the template and the constant stay in sync.
+
 ### CSV-powered CRM Health Dashboard v1.0
 
 [crm_health_dashboard.py](crm_health_dashboard.py) reads [five fictional records](crm_leads.csv), measures ownership and follow-up coverage, checks mandatory fields, and prints corrective actions.

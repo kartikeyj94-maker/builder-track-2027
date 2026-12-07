@@ -188,3 +188,90 @@ def test_task_due_today_requires_no_follow_up():
 
     assert len(actions) == 1
     assert actions[0]["action_type"] == "monitor_progress"
+
+
+# ---------------------------------------------------------------------------
+# Go-live milestone regression tests (Proofline finding 2).
+# ---------------------------------------------------------------------------
+
+GO_LIVE_TITLE = "Go-live and handover"
+
+
+def test_completed_go_live_does_not_escalate():
+    customer = make_customer(
+        [
+            make_task(
+                task_id="task-train",
+                title="Train customer success team",
+                status="in_progress",
+                due_date="2026-12-07"
+            ),
+            make_task(
+                task_id="task-go-live",
+                title=GO_LIVE_TITLE,
+                status="completed",
+                due_date="2026-12-09"
+            )
+        ],
+        target_go_live="2026-12-09"
+    )
+
+    actions = generate_recommended_actions(customer, ASSESSMENT_DATE)
+
+    action_types = [action["action_type"] for action in actions]
+
+    assert "escalate_go_live" not in action_types
+    assert all(action["priority"] != "critical" for action in actions)
+    assert action_types == ["follow_up_task"]
+    assert actions[0]["task_id"] == "task-train"
+
+
+def test_completed_go_live_still_resolves_blocker():
+    customer = make_customer(
+        [
+            make_task(
+                task_id="task-blocked",
+                title="Configure workflows",
+                status="blocked",
+                due_date="2026-12-15"
+            ),
+            make_task(
+                task_id="task-go-live",
+                title=GO_LIVE_TITLE,
+                status="completed",
+                due_date="2026-12-09"
+            )
+        ],
+        target_go_live="2026-12-09"
+    )
+
+    actions = generate_recommended_actions(customer, ASSESSMENT_DATE)
+
+    assert [action["action_type"] for action in actions] == [
+        "resolve_blocker"
+    ]
+    assert actions[0]["priority"] == "high"
+
+
+def test_incomplete_go_live_after_target_escalates():
+    customer = make_customer(
+        [
+            make_task(
+                task_id="task-crm",
+                status="completed",
+                due_date="2026-12-07"
+            ),
+            make_task(
+                task_id="task-go-live",
+                title=GO_LIVE_TITLE,
+                status="pending",
+                due_date="2026-12-09"
+            )
+        ],
+        target_go_live="2026-12-09"
+    )
+
+    actions = generate_recommended_actions(customer, ASSESSMENT_DATE)
+
+    assert actions[0]["priority"] == "critical"
+    assert actions[0]["action_type"] == "escalate_go_live"

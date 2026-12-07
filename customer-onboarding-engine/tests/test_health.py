@@ -222,3 +222,157 @@ def test_health_classification_boundaries(
 
     assert result["score"] == expected_score
     assert result["status"] == expected_status
+
+
+# ---------------------------------------------------------------------------
+# Go-live milestone regression tests (Proofline finding 2).
+# A completed go-live task means the customer is live: no missed-go-live
+# penalty, while overdue and blocked tasks are still penalised on their own.
+# ---------------------------------------------------------------------------
+
+GO_LIVE_TITLE = "Go-live and handover"
+
+
+def test_completed_go_live_prevents_missed_go_live_penalty():
+    customer = make_customer(
+        [
+            make_task(
+                title="Train customer success team",
+                status="in_progress",
+                due_date="2026-12-07"
+            ),
+            make_task(
+                title=GO_LIVE_TITLE,
+                status="completed",
+                due_date="2026-12-09"
+            )
+        ],
+        target_go_live="2026-12-09"
+    )
+
+    result = calculate_customer_health(customer, ASSESSMENT_DATE)
+
+    assert result["missed_go_live"] is False
+    assert result["overdue_tasks"] == 1
+    assert result["score"] == 90
+    assert result["status"] == "on_track"
+    assert "Go-live deadline missed" not in result["reasons"]
+    assert "Overdue task: Train customer success team" in result["reasons"]
+
+
+def test_completed_go_live_still_penalises_blocked_task():
+    customer = make_customer(
+        [
+            make_task(
+                title="Configure workflows",
+                status="blocked",
+                due_date="2026-12-15"
+            ),
+            make_task(
+                title=GO_LIVE_TITLE,
+                status="completed",
+                due_date="2026-12-09"
+            )
+        ],
+        target_go_live="2026-12-09"
+    )
+
+    result = calculate_customer_health(customer, ASSESSMENT_DATE)
+
+    assert result["missed_go_live"] is False
+    assert result["blocked_tasks"] == 1
+    assert result["score"] == 80
+    assert "Blocked task: Configure workflows" in result["reasons"]
+
+
+def test_incomplete_go_live_after_target_is_missed():
+    customer = make_customer(
+        [
+            make_task(
+                title="Connect CRM",
+                status="completed",
+                due_date="2026-12-07"
+            ),
+            make_task(
+                title=GO_LIVE_TITLE,
+                status="in_progress",
+                due_date="2026-12-09"
+            )
+        ],
+        target_go_live="2026-12-09"
+    )
+
+    result = calculate_customer_health(customer, ASSESSMENT_DATE)
+
+    assert result["missed_go_live"] is True
+    assert result["score"] == 65
+    assert "Go-live deadline missed" in result["reasons"]
+
+
+def test_incomplete_go_live_before_target_is_not_missed():
+    customer = make_customer(
+        [make_task(title=GO_LIVE_TITLE, due_date="2026-12-19")],
+        target_go_live="2026-12-19"
+    )
+
+    result = calculate_customer_health(customer, ASSESSMENT_DATE)
+
+    assert result["missed_go_live"] is False
+    assert result["score"] == 100
+
+
+def test_go_live_due_today_is_not_missed():
+    customer = make_customer(
+        [make_task(title=GO_LIVE_TITLE, due_date="2026-12-10")],
+        target_go_live="2026-12-10"
+    )
+
+    result = calculate_customer_health(customer, ASSESSMENT_DATE)
+
+    assert result["missed_go_live"] is False
+
+
+@pytest.mark.parametrize(
+    "statuses, expected_missed",
+    [
+        (["completed"], False),
+        (["pending"], True),
+        ([], False),
+    ],
+    ids=["legacy-all-complete", "legacy-incomplete", "legacy-no-tasks"]
+)
+def test_legacy_plan_without_go_live_task_uses_fallback(
+    statuses,
+    expected_missed
+):
+    # Plans created without a go-live milestone keep the original rule:
+    # missed if the target has passed and any task is still incomplete.
+    customer = make_customer(
+        [
+            make_task(status=status, due_date="2026-12-08")
+            for status in statuses
+        ],
+        target_go_live="2026-12-09"
+    )
+
+    result = calculate_customer_health(customer, ASSESSMENT_DATE)
+
+    assert result["missed_go_live"] is expected_missed
+
+
+def test_go_live_title_matches_onboarding_template():
+    # Guard: health scoring identifies the milestone by this shared constant,
+    # so renaming the template task must not silently disable the fix.
+    from app.models import GO_LIVE_TASK_TITLE
+    from app.services.onboarding import generate_onboarding_plan
+
+    plan = generate_onboarding_plan(date(2026, 12, 1))
+
+    go_live_tasks = [
+        task for task in plan.tasks
+        if task.title == GO_LIVE_TASK_TITLE
+    ]
+
+    assert GO_LIVE_TASK_TITLE == GO_LIVE_TITLE
+    assert len(go_live_tasks) == 1
+    assert go_live_tasks[0].due_date == plan.target_go_live

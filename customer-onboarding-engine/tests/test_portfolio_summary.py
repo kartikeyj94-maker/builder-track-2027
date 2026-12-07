@@ -197,3 +197,57 @@ def test_portfolio_assessment_date():
     )
 
     assert result["assessed_on"] == ASSESSMENT_DATE
+
+
+# ---------------------------------------------------------------------------
+# Go-live milestone regression tests (Proofline finding 2).
+# ---------------------------------------------------------------------------
+
+def make_customer_with_tasks(tasks, contract_value=24000):
+    return {
+        "company": "Acme Technologies",
+        "owner": "Alex Morgan",
+        "contract_value_usd": contract_value,
+        "onboarding": {
+            "target_go_live": "2026-12-09",
+            "tasks": [
+                {
+                    "id": f"task-{index}",
+                    "title": title,
+                    "status": status,
+                    "due_date": due_date
+                }
+                for index, (title, status, due_date) in enumerate(tasks)
+            ]
+        }
+    }
+
+
+def test_portfolio_excludes_live_customers_from_missed_go_live():
+    live_with_open_task = make_customer_with_tasks([
+        ("Train customer success team", "in_progress", "2026-12-07"),
+        ("Go-live and handover", "completed", "2026-12-09"),
+    ])
+
+    go_live_still_pending = make_customer_with_tasks([
+        ("Connect CRM", "completed", "2026-12-07"),
+        ("Go-live and handover", "pending", "2026-12-09"),
+    ])
+
+    legacy_without_milestone = make_customer_with_tasks([
+        ("Connect CRM", "pending", "2026-12-08"),
+    ])
+
+    result = generate_portfolio_summary(
+        [
+            live_with_open_task,
+            go_live_still_pending,
+            legacy_without_milestone
+        ],
+        ASSESSMENT_DATE
+    )
+
+    assert result["missed_go_live"] == 2
+    # Overdue work is still counted for the live customer.
+    assert result["overdue_tasks"] == 3
+    assert result["health_distribution"]["on_track"] == 1
