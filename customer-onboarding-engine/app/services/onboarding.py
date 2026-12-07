@@ -6,7 +6,8 @@ from app.models import (
     OnboardingPlan,
     OnboardingTask,
     ONBOARDING_DURATION_DAYS,
-    MAX_ONBOARDING_START_DATE
+    MAX_ONBOARDING_START_DATE,
+    GO_LIVE_TASK_TITLE
 )
 
 from portfolio_engine import calculate_progress
@@ -18,7 +19,7 @@ TASK_TEMPLATE = [
     ("Import customer data", 7),
     ("Configure workflows", 10),
     ("Train customer success team", 12),
-    ("Go-live and handover", ONBOARDING_DURATION_DAYS),
+    (GO_LIVE_TASK_TITLE, ONBOARDING_DURATION_DAYS),
 ]
 
 
