@@ -13,7 +13,9 @@ Protocol, version v1:
 
 A request is accepted only if the secret is configured, both headers are
 present and well-formed, the timestamp is within five minutes of the server
-clock (in either direction), and the signature matches.
+clock (in either direction), and the signature matches. Freshness is checked
+both before the body is read and again after it has been received and
+verified, so a slow upload cannot finish outside the window.
 """
 
 import hashlib
@@ -55,6 +57,13 @@ def compute_signature(
     return f"{SIGNATURE_VERSION}={digest}"
 
 
+def is_fresh(timestamp: str) -> bool:
+    """True if the timestamp is within the tolerance of the current time."""
+    age_seconds = time.time() - int(timestamp)
+
+    return abs(age_seconds) <= TIMESTAMP_TOLERANCE_SECONDS
+
+
 def reject(detail: str) -> HTTPException:
     return HTTPException(status_code=401, detail=detail)
 
@@ -85,9 +94,8 @@ async def verify_webhook_signature(request: Request) -> bytes:
     if not TIMESTAMP_PATTERN.fullmatch(timestamp):
         raise reject("Malformed webhook timestamp")
 
-    age_seconds = time.time() - int(timestamp)
-
-    if abs(age_seconds) > TIMESTAMP_TOLERANCE_SECONDS:
+    # Early check: refuse an already-stale request without reading its body.
+    if not is_fresh(timestamp):
         raise reject("Webhook timestamp outside allowed window")
 
     if not SIGNATURE_PATTERN.fullmatch(signature):
@@ -105,5 +113,10 @@ async def verify_webhook_signature(request: Request) -> bytes:
         signature.encode("ascii")
     ):
         raise reject("Invalid webhook signature")
+
+    # Recheck: a slow upload can finish after the window has closed. The
+    # signature proves who sent the body, not when it arrived.
+    if not is_fresh(timestamp):
+        raise reject("Webhook timestamp expired before the body was received")
 
     return body

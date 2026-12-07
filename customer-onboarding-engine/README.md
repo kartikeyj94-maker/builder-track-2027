@@ -212,7 +212,7 @@ This is a **custom protocol for a simulated CRM**. It is not HubSpot's (or any v
 **Authentication**
 
 - The signature covers the **exact raw request bytes**. The server parses the JSON only after the signature has been verified.
-- The timestamp must be within **300 seconds** of server time, in either direction.
+- The timestamp must be within **300 seconds** of server time, in either direction. Freshness is checked **twice**: before the body is read (a stale request is refused without reading its body) and again after the body has been received and its signature verified, so a slow upload can't finish outside the window.
 - Signatures are compared in constant time (`hmac.compare_digest`).
 - Responses: `401` for a missing, malformed, expired or invalid signature; `503` if `WEBHOOK_SECRET` is unset or blank (fails closed); `422` if the signature is valid but the payload is invalid.
 - An unauthenticated request never reads, creates, returns or reserves a customer record.
@@ -299,16 +299,16 @@ Tests save to temporary files and use a test-only webhook secret, so they never 
 
 ## 13. Verified test counts
 
-Verified on 2026-12-07 at commit `5c68284`, locally and in GitHub Actions (all jobs passed on both the push and pull-request runs).
+Verified locally on 2026-12-07 on `feature/customer-intelligence`, after the Proofline finding 3 remediation. The previous totals (169 / 179 / 204) also passed in GitHub Actions at `5c68284`.
 
 | Scope | Command | Tests |
 |---|---|---|
-| **This folder** (what CI runs) | `python -m pytest -q` | **179 passed** |
-| of which: FastAPI service tests | `python -m pytest tests -q` | 169 |
+| **This folder** (what CI runs) | `python -m pytest -q` | **193 passed** |
+| of which: FastAPI service tests | `python -m pytest tests -q` | 183 |
 | of which: earlier learning scripts | `test_portfolio.py`, `test_practice.py` | 10 (7 + 3) |
-| **Repository-wide Python** | this folder + `icp-scoring-engine` (20) + `learning` (5) | **204 passed** |
+| **Repository-wide Python** | this folder + `icp-scoring-engine` (20) + `learning` (5) | **218 passed** |
 
-Service tests by file: `test_api.py` 112 · `test_health.py` 23 · `test_actions.py` 13 · `test_portfolio_summary.py` 11 · `test_storage.py` 10. They cover edge cases as well as the happy path: invalid and non-finite input, nested validation errors, date overflow, concurrent creates and updates, concurrent duplicate webhooks, storage failure, 47 webhook authentication and hardening cases (added in PR #10), and 14 go-live regression cases.
+Service tests by file: `test_api.py` 126 · `test_health.py` 23 · `test_actions.py` 13 · `test_portfolio_summary.py` 11 · `test_storage.py` 10. They cover edge cases as well as the happy path: invalid and non-finite input, nested validation errors, date overflow, concurrent creates and updates, concurrent duplicate webhooks, storage failure, 47 webhook authentication and hardening cases, 14 go-live regression cases and 14 timestamp-freshness cases that simulate a slow body upload with a fake clock and no real sleeps (all added in PR #10).
 
 *These numbers go stale. Re-run the commands before quoting them.*
 

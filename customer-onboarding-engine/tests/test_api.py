@@ -1226,6 +1226,207 @@ def test_webhook_signed_but_invalid_body_is_422(tmp_path, body):
     assert_no_customer_written(tmp_path)
 
 
+# ---------------------------------------------------------------------------
+# Timestamp freshness across a slow body upload (Proofline finding 3).
+#
+# TestClient reads the whole request body before the app sees it, so these
+# tests drive the ASGI app directly: the body arrives in chunks, and a fake
+# clock advances between chunks to simulate a slow upload. No real sleeps.
+# ---------------------------------------------------------------------------
+
+FAKE_NOW = 1_800_000_000
+
+
+class FakeClock:
+    def __init__(self, now: float):
+        self.now = now
+
+    def time(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def fake_clock(monkeypatch):
+    import app.webhook_auth as webhook_auth
+
+    clock = FakeClock(FAKE_NOW)
+    # Replace only the clock that webhook_auth sees, not the global time module.
+    monkeypatch.setattr(webhook_auth, "time", clock)
+    return clock
+
+
+def post_webhook_in_chunks(chunks, headers, before_chunk=None):
+    """Send a POST to the webhook as a chunked upload via raw ASGI.
+
+    before_chunk(index) runs just before each chunk is handed to the app,
+    which is where a test simulates upload delay. Returns
+    (status, json_body, chunks_delivered).
+    """
+    import asyncio
+
+    delivered = 0
+    sent = []
+
+    async def receive():
+        nonlocal delivered
+        if delivered < len(chunks):
+            if before_chunk is not None:
+                before_chunk(delivered)
+            index = delivered
+            delivered += 1
+            return {
+                "type": "http.request",
+                "body": chunks[index],
+                "more_body": index < len(chunks) - 1
+            }
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": WEBHOOK_URL,
+        "raw_path": WEBHOOK_URL.encode("ascii"),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [
+            (name.lower().encode("latin-1"), value.encode("latin-1"))
+            for name, value in headers.items()
+        ],
+        "client": ("testclient", 50000),
+        "server": ("testserver", 80)
+    }
+
+    asyncio.run(app(scope, receive, send))
+
+    status = next(
+        message["status"] for message in sent
+        if message["type"] == "http.response.start"
+    )
+    body = b"".join(
+        message.get("body", b"") for message in sent
+        if message["type"] == "http.response.body"
+    )
+
+    return status, json.loads(body), delivered
+
+
+def signed_chunked_upload(timestamp: int):
+    body = json.dumps(make_deal_event()).encode("utf-8")
+    middle = len(body) // 2
+
+    headers = {
+        "Content-Type": "application/json",
+        "X-Webhook-Timestamp": str(timestamp),
+        "X-Webhook-Signature": sign_webhook(body, str(timestamp))
+    }
+
+    return [body[:middle], body[middle:]], headers
+
+
+def test_webhook_rejects_signature_that_expires_during_upload(
+    tmp_path,
+    fake_clock
+):
+    # Fresh when the headers arrive, stale by the time the body finishes.
+    chunks, headers = signed_chunked_upload(FAKE_NOW)
+
+    def slow_upload(index):
+        if index == 1:
+            fake_clock.now += 301
+
+    status, payload, delivered = post_webhook_in_chunks(
+        chunks, headers, before_chunk=slow_upload
+    )
+
+    assert delivered == 2
+    assert status == 401
+    assert "customer" not in payload
+    assert_no_customer_written(tmp_path)
+
+
+def test_webhook_accepts_slow_upload_within_tolerance(fake_clock):
+    chunks, headers = signed_chunked_upload(FAKE_NOW)
+
+    def slow_upload(index):
+        if index == 1:
+            fake_clock.now += 299
+
+    status, payload, _ = post_webhook_in_chunks(
+        chunks, headers, before_chunk=slow_upload
+    )
+
+    assert status == 201
+    assert payload["created"] is True
+
+
+@pytest.mark.parametrize(
+    "age_on_arrival, upload_seconds, expected_status",
+    [
+        (300, 0, 201),
+        (301, 0, 401),
+        (-300, 0, 201),
+        (-301, 0, 401),
+        (0, 300, 201),
+        (0, 300.5, 401),
+        (0, 301, 401),
+        (290, 10, 201),
+        (290, 11, 401),
+        (-300, 600, 201),
+        (-300, 601, 401),
+    ],
+    ids=[
+        "arrive-at-max-age", "arrive-just-expired",
+        "arrive-at-max-future", "arrive-just-too-future",
+        "upload-to-exact-limit", "upload-half-second-over",
+        "upload-one-second-over",
+        "old-arrival-quick-upload", "old-arrival-tips-over",
+        "future-to-exact-past-limit", "future-to-past-limit-plus-one"
+    ]
+)
+def test_webhook_timestamp_boundaries_with_upload_delay(
+    tmp_path,
+    fake_clock,
+    age_on_arrival,
+    upload_seconds,
+    expected_status
+):
+    chunks, headers = signed_chunked_upload(FAKE_NOW - age_on_arrival)
+
+    def upload_delay(index):
+        if index == 1:
+            fake_clock.now += upload_seconds
+
+    status, _, _ = post_webhook_in_chunks(
+        chunks, headers, before_chunk=upload_delay
+    )
+
+    assert status == expected_status
+
+    if expected_status == 401:
+        assert_no_customer_written(tmp_path)
+
+
+def test_webhook_expired_timestamp_rejected_before_body_is_read(
+    tmp_path,
+    fake_clock
+):
+    # The early check must stay: an already-stale request is refused
+    # without waiting for (or reading) its body.
+    chunks, headers = signed_chunked_upload(FAKE_NOW - 301)
+
+    status, _, delivered = post_webhook_in_chunks(chunks, headers)
+
+    assert status == 401
+    assert delivered == 0
+    assert_no_customer_written(tmp_path)
+
+
 def test_webhook_openapi_documents_signed_request():
     from app.models import DealClosedEvent
 
