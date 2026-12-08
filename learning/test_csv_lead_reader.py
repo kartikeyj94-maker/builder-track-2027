@@ -32,3 +32,16 @@ def test_missing_header(tmp_path):
     path.write_text('name,value\nAcme,80\n')
     with pytest.raises(ValueError):
         load_leads(path)
+
+def test_score_boundaries():
+    clean, counts = validate_leads([
+        {'company': 'Alpha', 'score': '-1'},
+        {'company': 'Beta', 'score': '0'},
+        {'company': 'Gamma', 'score': '100'},
+        {'company': 'Delta', 'score': '101'},
+    ])
+    assert counts['total'] == 4
+    assert counts['invalid'] == 2
+    assert len(clean) == 2
+    assert counts['priority'] == 1
+    assert clean == [{'company': 'Beta', 'score': 0}, {'company': 'Gamma', 'score': 100}]

@@ -32,6 +32,9 @@ def validate_leads(rows):
         except (ValueError, TypeError):
             counts['invalid'] += 1
             continue
+        if not 0 <= score <= 100:
+            counts['invalid'] += 1
+            continue
         seen.add(key)
         clean.append({'company': company, 'score': score})
         counts['priority'] += int(score >= 80)
