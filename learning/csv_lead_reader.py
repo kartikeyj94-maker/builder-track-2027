@@ -12,32 +12,69 @@ def load_leads(path):
             raise ValueError('CSV must contain company and score columns')
         return list(reader)
 
+def deduplicate_leads(leads, strategy='first'):
+    if strategy not in ('first', 'highest', 'last'):
+        raise ValueError('Invalid deduplication strategy')
 
-def validate_leads(rows):
-    counts = dict(total=0, priority=0, invalid=0, duplicate=0, missing_company=0)
-    seen = set()
-    clean = []
+    unique = {}
+
+    for lead in leads:
+        key = lead['company'].strip().casefold()
+
+        if key not in unique:
+            unique[key] = lead
+
+        elif strategy == 'highest':
+            if lead['score'] > unique[key]['score']:
+                unique[key] = lead
+
+        elif strategy == 'last':
+            unique[key] = lead
+
+    return list(unique.values())
+
+def validate_leads(rows, strategy='first'):
+    counts = dict(
+        total=0,
+        priority=0,
+        invalid=0,
+        duplicate=0,
+        missing_company=0
+    )
+
+    valid = []
+
     for row in rows:
         counts['total'] += 1
+
         company = (row.get('company') or '').strip()
-        key = company.casefold()
+
         if not company:
             counts['missing_company'] += 1
             continue
-        if key in seen:
-            counts['duplicate'] += 1
-            continue
+
         try:
             score = int(row.get('score'))
         except (ValueError, TypeError):
             counts['invalid'] += 1
             continue
+
         if not 0 <= score <= 100:
             counts['invalid'] += 1
             continue
-        seen.add(key)
-        clean.append({'company': company, 'score': score})
-        counts['priority'] += int(score >= 80)
+
+        valid.append({
+            'company': company,
+            'score': score
+        })
+
+    clean = deduplicate_leads(valid, strategy)
+
+    counts['duplicate'] = len(valid) - len(clean)
+    counts['priority'] = sum(
+        lead['score'] >= 80 for lead in clean
+    )
+
     return clean, counts
 
 
