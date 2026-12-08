@@ -45,4 +45,3 @@ def test_score_boundaries():
     assert len(clean) == 2
     assert counts['priority'] == 1
     assert clean == [{'company': 'Beta', 'score': 0}, {'company': 'Gamma', 'score': 100}]
-    
