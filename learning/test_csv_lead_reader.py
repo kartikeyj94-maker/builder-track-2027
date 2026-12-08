@@ -1,4 +1,4 @@
-from csv_lead_reader import load_leads, validate_leads, main
+from csv_lead_reader import load_leads, validate_leads, main, deduplicate_leads
 import pytest
 
 
@@ -45,3 +45,65 @@ def test_score_boundaries():
     assert len(clean) == 2
     assert counts['priority'] == 1
     assert clean == [{'company': 'Beta', 'score': 0}, {'company': 'Gamma', 'score': 100}]
+
+def test_keep_highest_score():
+    leads = [
+        {'company': 'Acme', 'score': 70},
+        {'company': 'ACME', 'score': 95},
+        {'company': 'acme', 'score': 85},
+    ]
+
+    assert deduplicate_leads(leads, 'highest') == [
+        {'company': 'ACME', 'score': 95}
+    ]
+
+
+def test_keep_last_record():
+    leads = [
+        {'company': 'Acme', 'score': 95},
+        {'company': 'ACME', 'score': 70},
+    ]
+
+    assert deduplicate_leads(leads, 'last') == [
+        {'company': 'ACME', 'score': 70}
+    ]
+
+
+def test_invalid_strategy():
+    with pytest.raises(ValueError):
+        deduplicate_leads([], 'unknown')
+
+
+def test_equal_scores_keep_first():
+    leads = [
+        {'company': 'Acme', 'score': 90},
+        {'company': 'ACME', 'score': 90},
+    ]
+
+    assert deduplicate_leads(leads, 'highest') == [
+        {'company': 'Acme', 'score': 90}
+    ]
+
+
+def test_priority_recalculation():
+    clean, counts = validate_leads([
+        {'company': 'Acme', 'score': '70'},
+        {'company': 'ACME', 'score': '95'},
+    ], strategy='highest')
+
+    assert len(clean) == 1
+    assert counts['priority'] == 1
+    assert counts['duplicate'] == 1
+    assert clean[0]['score'] == 95
+
+
+def test_invalid_duplicate_score():
+    clean, counts = validate_leads([
+        {'company': 'Acme', 'score': '90'},
+        {'company': 'ACME', 'score': '150'},
+    ], strategy='highest')
+
+    assert len(clean) == 1
+    assert counts['invalid'] == 1
+    assert counts['duplicate'] == 0
+    assert clean[0]['score'] == 90
