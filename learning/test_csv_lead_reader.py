@@ -1,5 +1,13 @@
-from csv_lead_reader import load_leads, validate_leads, main, deduplicate_leads
 import pytest
+
+from csv_lead_reader import (
+    load_leads,
+    validate_leads,
+    main,
+    deduplicate_leads,
+    classify_lead,
+    summarise_statuses
+)
 
 
 def test_case_insensitive_duplicates():
@@ -107,3 +115,85 @@ def test_invalid_duplicate_score():
     assert counts['invalid'] == 1
     assert counts['duplicate'] == 0
     assert clean[0]['score'] == 90
+
+@pytest.mark.parametrize("score, expected", [
+    (0, 'disqualified'),
+    (49, 'disqualified'),
+    (50, 'manual_review'),
+    (79, 'manual_review'),
+    (80, 'priority'),
+    (100, 'priority'),
+])
+def test_classification_boundaries(score, expected):
+    assert classify_lead(score) == expected
+
+
+def test_custom_classification_thresholds():
+    assert classify_lead(75, 70, 40) == 'priority'
+    assert classify_lead(45, 70, 40) == 'manual_review'
+    assert classify_lead(35, 70, 40) == 'disqualified'
+
+
+@pytest.mark.parametrize("score", [-1, 101])
+def test_invalid_classification_score(score):
+    with pytest.raises(ValueError):
+        classify_lead(score)
+
+
+@pytest.mark.parametrize("priority, review", [
+    (50, 80),
+    (50, 50),
+    (101, 50),
+    (80, -1),
+])
+def test_invalid_thresholds(priority, review):
+    with pytest.raises(ValueError):
+        classify_lead(75, priority, review)
+
+
+def test_custom_priority_integration():
+    rows = [{'company': 'Acme', 'score': '75'}]
+
+    _, default_counts = validate_leads(rows)
+    _, custom_counts = validate_leads(
+        rows, priority_threshold=70
+    )
+
+    assert default_counts['priority'] == 0
+    assert custom_counts['priority'] == 1
+
+
+def test_status_distribution():
+    leads = [
+        {'score': 95},
+        {'score': 75},
+        {'score': 25},
+        {'score': 85},
+        {'score': 60}
+    ]
+
+    assert summarise_statuses(leads) == {
+        'priority': 2,
+        'manual_review': 2,
+        'disqualified': 1
+    }
+
+
+def test_empty_status_distribution():
+    assert summarise_statuses([]) == {
+        'priority': 0,
+        'manual_review': 0,
+        'disqualified': 0
+    }
+
+
+def test_custom_status_distribution():
+    assert summarise_statuses(
+        [{'score': 75}, {'score': 45}, {'score': 35}],
+        priority_threshold=70,
+        review_threshold=40
+    ) == {
+        'priority': 1,
+        'manual_review': 1,
+        'disqualified': 1
+    }
