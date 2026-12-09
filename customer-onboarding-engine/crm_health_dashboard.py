@@ -131,14 +131,6 @@ def generate_report(leads, kpis, required_fields):
     print("=" * 45)
 
 
-def main(path=BASE / "crm_leads.csv"):
-    leads = load_crm_data(path)
-    kpis = calculate_kpis(leads, required_fields)
-    generate_report(leads, kpis, required_fields)
-
-    return kpis
-
-
 def main(path=None):
     if path is None:
         local_path = Path.cwd() / "crm_leads.csv"
