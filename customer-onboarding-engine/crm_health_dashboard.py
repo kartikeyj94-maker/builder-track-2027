@@ -139,5 +139,17 @@ def main(path=BASE / "crm_leads.csv"):
     return kpis
 
 
+def main(path=None):
+    if path is None:
+        local_path = Path.cwd() / "crm_leads.csv"
+        path = local_path if local_path.is_file() else BASE / "crm_leads.csv"
+
+    leads = load_crm_data(path)
+    kpis = calculate_kpis(leads, required_fields)
+    generate_report(leads, kpis, required_fields)
+
+    return kpis
+
+
 if __name__ == "__main__":
     main()

@@ -96,3 +96,48 @@ def test_main(capsys):
 
     assert kpis["total_sqls"] == 5
     assert "CRM HEALTH SUMMARY" in capsys.readouterr().out
+
+def test_main_prefers_working_directory(tmp_path, monkeypatch):
+    path = tmp_path / "crm_leads.csv"
+
+    path.write_text(
+        "company,owner,email,followup\n"
+        "Acme,Alex,alex@example.com,true\n"
+    )
+
+    monkeypatch.chdir(tmp_path)
+
+    kpis = main()
+
+    assert kpis["total_sqls"] == 1
+    assert kpis["ownership_coverage"] == 100
+
+
+def test_main_falls_back_to_bundled_csv(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    kpis = main()
+
+    assert kpis["total_sqls"] == 5
+    assert kpis["ownership_coverage"] == 60
+
+
+def test_main_explicit_path_takes_priority(tmp_path, monkeypatch):
+    local_path = tmp_path / "crm_leads.csv"
+    local_path.write_text(
+        "company,owner,email,followup\n"
+        "Acme,Alex,alex@example.com,true\n"
+    )
+
+    explicit_path = tmp_path / "custom.csv"
+    explicit_path.write_text(
+        "company,owner,email,followup\n"
+        "Beta,,,false\n"
+    )
+
+    monkeypatch.chdir(tmp_path)
+
+    kpis = main(explicit_path)
+
+    assert kpis["total_sqls"] == 1
+    assert kpis["ownership_coverage"] == 0
