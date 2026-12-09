@@ -1,0 +1,98 @@
+import pytest
+
+from crm_health_dashboard import (
+    BASE,
+    load_crm_data,
+    calculate_kpis,
+    generate_report,
+    main,
+    required_fields,
+)
+
+
+def test_load_existing_data():
+    leads = load_crm_data(BASE / "crm_leads.csv")
+
+    assert len(leads) == 5
+
+    assert all(
+        isinstance(lead["followup"], bool)
+        for lead in leads
+    )
+
+
+def test_existing_dashboard_kpis():
+    leads = load_crm_data(BASE / "crm_leads.csv")
+    kpis = calculate_kpis(leads, required_fields)
+
+    assert kpis["total_sqls"] == 5
+    assert kpis["assigned_sqls"] == 3
+    assert kpis["sqls_with_followups"] == 3
+    assert kpis["complete_records"] == 2
+    assert kpis["ownership_coverage"] == 60
+    assert kpis["followup_coverage"] == 60
+    assert kpis["data_completeness"] == 40
+
+
+def test_empty_dataset():
+    kpis = calculate_kpis([], required_fields)
+
+    assert kpis["total_sqls"] == 0
+    assert kpis["ownership_coverage"] == 0
+    assert kpis["followup_coverage"] == 0
+    assert kpis["data_completeness"] == 0
+
+
+def test_complete_record():
+    leads = [{
+        "company": "Acme",
+        "owner": "Alex",
+        "email": "alex@example.com",
+        "followup": True,
+    }]
+
+    kpis = calculate_kpis(leads, required_fields)
+
+    assert kpis["ownership_coverage"] == 100
+    assert kpis["followup_coverage"] == 100
+    assert kpis["data_completeness"] == 100
+
+
+def test_invalid_followup(tmp_path):
+    path = tmp_path / "invalid.csv"
+
+    path.write_text(
+        "company,owner,email,followup\n"
+        "Acme,Alex,alex@example.com,unknown\n"
+    )
+
+    with pytest.raises(ValueError):
+        load_crm_data(path)
+
+
+def test_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        load_crm_data(tmp_path / "missing.csv")
+
+
+def test_report_output(capsys):
+    leads = load_crm_data(BASE / "crm_leads.csv")
+    kpis = calculate_kpis(leads, required_fields)
+
+    generate_report(leads, kpis, required_fields)
+
+    output = capsys.readouterr().out
+
+    assert "Ownership coverage: 60.0%" in output
+    assert "Follow-up coverage: 60.0%" in output
+    assert "Data completeness: 40.0%" in output
+    assert "Orbit AI: Schedule follow-up" in output
+    assert "Apex Analytics: Assign owner" in output
+    assert "BrightTech: Missing email" in output
+
+
+def test_main(capsys):
+    kpis = main()
+
+    assert kpis["total_sqls"] == 5
+    assert "CRM HEALTH SUMMARY" in capsys.readouterr().out

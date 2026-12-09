@@ -40,6 +40,7 @@ def test_valid_domains(value, expected):
 def test_invalid_domains(value):
     assert normalize_domain(value) is None
 
+
 @pytest.mark.parametrize("value, expected", [
     ("example.com:abc", None),
     ("example.com:99999", None),
@@ -50,4 +51,4 @@ def test_invalid_domains(value):
     ("https://user:password@example.com", None),
 ])
 def test_domain_edge_cases(value, expected):
-    assert normalize_domain(value) == expected    
+    assert normalize_domain(value) == expected
