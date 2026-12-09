@@ -12,9 +12,20 @@ def load_leads(path):
             raise ValueError('CSV must contain company and score columns')
         return list(reader)
 
-def classify_lead(score, priority_threshold=80, review_threshold=50):
+def validate_thresholds(priority_threshold, review_threshold):
+    for threshold in (priority_threshold, review_threshold):
+        if isinstance(threshold, bool):
+            raise ValueError('Boolean thresholds are not allowed')
+
+        if not isinstance(threshold, (int, float)):
+            raise ValueError('Thresholds must be numeric')
+
     if not 0 <= review_threshold < priority_threshold <= 100:
         raise ValueError('Invalid classification thresholds')
+
+
+def classify_lead(score, priority_threshold=80, review_threshold=50):
+    validate_thresholds(priority_threshold, review_threshold)
 
     if not 0 <= score <= 100:
         raise ValueError('Invalid lead score')
@@ -56,8 +67,7 @@ def validate_leads(
     priority_threshold=80,
     review_threshold=50
 ):
-    if not 0 <= review_threshold < priority_threshold <= 100:
-        raise ValueError('Invalid classification thresholds')
+    validate_thresholds(priority_threshold, review_threshold)
 
     counts = dict(
         total=0,
@@ -111,8 +121,7 @@ def summarise_statuses(
     priority_threshold=80,
     review_threshold=50
 ):
-    if not 0 <= review_threshold < priority_threshold <= 100:
-        raise ValueError('Invalid classification thresholds')
+    validate_thresholds(priority_threshold, review_threshold)
 
     summary = {
         'priority': 0,

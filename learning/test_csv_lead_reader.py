@@ -197,3 +197,32 @@ def test_custom_status_distribution():
         'manual_review': 1,
         'disqualified': 1
     }
+
+
+@pytest.mark.parametrize("priority, review", [
+    (80, False),
+    (80, True),
+    (True, 0),
+    (False, 0),
+    (80, "50"),
+    ("80", 50),
+    (80, None),
+    (None, 50),
+])
+def test_invalid_threshold_types(priority, review):
+    with pytest.raises(ValueError):
+        classify_lead(25, priority, review)
+
+    with pytest.raises(ValueError):
+        validate_leads(
+            [],
+            priority_threshold=priority,
+            review_threshold=review
+        )
+
+    with pytest.raises(ValueError):
+        summarise_statuses(
+            [],
+            priority_threshold=priority,
+            review_threshold=review
+        )
