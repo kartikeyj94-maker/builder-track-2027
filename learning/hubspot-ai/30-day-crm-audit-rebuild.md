@@ -1,8 +1,11 @@
 # HubSpot CRM — 30-Day Audit and Rebuild
 
-**Author:** Kartikey Jain  
-**Date:** December 9, 2026  
-**Project:** RevOps Automation Engine  
+**Author:** Kartikey Jain
+
+**Date:** December 9, 2026
+
+**Project:** RevOps Automation Engine
+
 **Type:** Synthetic portfolio case study
 
 ## 1. Executive Summary

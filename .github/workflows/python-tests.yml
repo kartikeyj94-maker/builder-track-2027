@@ -25,6 +25,10 @@ jobs:
       - name: CSV cleaner regression tests
         working-directory: learning
         run: python -m pytest test_csv_lead_reader.py -q
+      
+      - name: Domain normalisation tests
+        working-directory: learning
+        run: python -m pytest test_domain_normalizer.py -q
 
       - name: Install API dependencies
         run: python -m pip install -r learning/api-fundamentals/requirements.txt
