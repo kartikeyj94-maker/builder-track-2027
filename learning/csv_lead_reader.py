@@ -12,6 +12,23 @@ def load_leads(path):
             raise ValueError('CSV must contain company and score columns')
         return list(reader)
 
+def classify_lead(score, priority_threshold=80, review_threshold=50):
+    if not 0 <= review_threshold < priority_threshold <= 100:
+        raise ValueError('Invalid classification thresholds')
+
+    if not 0 <= score <= 100:
+        raise ValueError('Invalid lead score')
+
+    if score >= priority_threshold:
+        return 'priority'
+
+    elif score >= review_threshold:
+        return 'manual_review'
+
+    else:
+        return 'disqualified'
+
+
 def deduplicate_leads(leads, strategy='first'):
     if strategy not in ('first', 'highest', 'last'):
         raise ValueError('Invalid deduplication strategy')
@@ -33,7 +50,15 @@ def deduplicate_leads(leads, strategy='first'):
 
     return list(unique.values())
 
-def validate_leads(rows, strategy='first'):
+def validate_leads(
+    rows,
+    strategy='first',
+    priority_threshold=80,
+    review_threshold=50
+):
+    if not 0 <= review_threshold < priority_threshold <= 100:
+        raise ValueError('Invalid classification thresholds')
+
     counts = dict(
         total=0,
         priority=0,
@@ -72,10 +97,39 @@ def validate_leads(rows, strategy='first'):
 
     counts['duplicate'] = len(valid) - len(clean)
     counts['priority'] = sum(
-        lead['score'] >= 80 for lead in clean
+        classify_lead(
+            lead['score'],
+            priority_threshold,
+            review_threshold
+        ) == 'priority'
+        for lead in clean
     )
-
     return clean, counts
+
+def summarise_statuses(
+    leads,
+    priority_threshold=80,
+    review_threshold=50
+):
+    if not 0 <= review_threshold < priority_threshold <= 100:
+        raise ValueError('Invalid classification thresholds')
+
+    summary = {
+        'priority': 0,
+        'manual_review': 0,
+        'disqualified': 0
+    }
+
+    for lead in leads:
+        status = classify_lead(
+            lead['score'],
+            priority_threshold,
+            review_threshold
+        )
+
+        summary[status] += 1
+
+    return summary
 
 
 def export_leads(path, leads):
