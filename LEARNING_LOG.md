@@ -286,3 +286,68 @@ Automated tests and personally operated demonstrations provide
 implementation evidence, not independent coding proficiency.
 
 No production deployment or live CRM integration is claimed.
+
+---
+
+## Week 5: Accelerated API Integration Sprint
+
+December 11, 2026 (IST)
+
+### What I built
+
+- Read-only HubSpot REST API integration.
+- Clay CLI and OAuth integration.
+- Reusable Python integration clients.
+- Company data normalisation.
+- Configuration-driven ICP qualification adapter.
+- Missing-evidence detection and manual-review routing.
+- Dry-run CRM update previews.
+- Offline end-to-end qualification pipeline.
+
+### What I learned
+
+- Bearer-token authentication and secure credential storage.
+- OAuth-based CLI connectivity.
+- Python subprocess execution and exception handling.
+- External data contracts and validation.
+- Search quota management.
+- Mocked API and CLI testing.
+- Reusing existing business logic through adapters.
+- Fail-safe automation and human-review safeguards.
+- CI verification and automated code review remediation.
+
+### Engineering evidence
+
+- 162 integration regression tests passed locally.
+- 478 cumulative locally verified Python tests.
+- Three live Clay company search results.
+- Authenticated HubSpot company retrieval.
+- PRs #18 and #19 merged.
+- All three post-merge CI jobs passed.
+- Three original Proofline review threads resolved.
+
+### Bugs addressed
+
+- Missing HubSpot country mapping.
+- Malformed comma-grouped employee ranges.
+- Whitespace-padded qualification inputs.
+- Boolean and fractional employee counts.
+- Missing qualification evidence in CRM previews.
+
+### Limitations
+
+Direct Clay REST authentication remains unresolved.
+Clay table access is entitlement-restricted.
+The end-to-end demonstration uses offline data.
+No live CRM writes were executed.
+A fresh independent Proofline review was not confirmed.
+
+Implementation was guided and AI-assisted.
+Independent coding proficiency remains under assessment.
+
+### Evidence links
+
+- [Integration PR #18](https://github.com/kartikeyj94-maker/builder-track-2027/pull/18)
+- [Corrective PR #19](https://github.com/kartikeyj94-maker/builder-track-2027/pull/19)
+- [Post-merge CI](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48641438226)
+- [Integration documentation](./learning/crm-integrations/README.md)

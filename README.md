@@ -64,9 +64,9 @@ The 478-test total combines previously verified repository
 suites and the latest 162-test CRM integration suite.
 
 The new integration suite was verified locally on December 11,
-2026 (IST). CI verification for the new changes is pending.
+2026 (IST). Post-merge CI passed all three jobs.
 
-[Previously verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48638660319)
+[Previously verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48641438226)
 
 ---
 
@@ -626,10 +626,10 @@ calls, allowing them to run without live credentials,
 macOS Keychain access or Clay search quota.
 
 The previous main-branch CI run passed all three jobs.
-CI verification of the latest integration changes is pending.
+Post-merge CI verification passed for the corrective integration changes.
 
 [CI workflow](./.github/workflows/python-tests.yml) |
-[Previously verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48638660319)
+[Previously verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48641438226)
 
 Two previously observed non-blocking third-party dependency
 deprecation warnings remain in the onboarding test output.
@@ -652,7 +652,8 @@ pull requests, automated testing and documented reviews.
 | [PR #15](https://github.com/kartikeyj94-maker/builder-track-2027/pull/15) | Threshold validation regression fix |
 | [PR #16](https://github.com/kartikeyj94-maker/builder-track-2027/pull/16) | Domain normalisation and dashboard modularisation |
 | [PR #17](https://github.com/kartikeyj94-maker/builder-track-2027/pull/17) | Portfolio consolidation and learning documentation |
-| Current integration branch | HubSpot, Clay, qualification adapters and CRM previews |
+| [PR #18](https://github.com/kartikeyj94-maker/builder-track-2027/pull/18) | HubSpot and Clay integration |
+| [PR #19](https://github.com/kartikeyj94-maker/builder-track-2027/pull/19) | Integration reliability and review remediation |
 
 Automated Proofline reviews have informed multiple
 regression fixes, including threshold validation,
