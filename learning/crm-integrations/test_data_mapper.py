@@ -10,7 +10,8 @@ def test_valid_company():
         "properties": {
             "name": "Test Company",
             "domain": "test.example",
-            "numberofemployees": "280"
+            "numberofemployees": "280",
+            "country": "United States"
         }
     }
 
@@ -19,7 +20,8 @@ def test_valid_company():
         "company_id": "123",
         "company_name": "Test Company",
         "domain": "test.example",
-        "employee_count": 280
+        "employee_count": 280,
+        "country": "United States"
     }
 
 
@@ -188,3 +190,12 @@ def test_employee_count_with_whitespace():
     })
 
     assert result["employee_count"] == 280
+
+def test_hubspot_missing_country():
+    result = map_hubspot_company({
+        "properties": {
+            "numberofemployees": "280"
+        }
+    })
+
+    assert result["country"] is None

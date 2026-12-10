@@ -167,3 +167,47 @@ def test_additional_employee_formats(size, expected):
     })
 
     assert result == expected
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        "5,0-200",
+        "1,,00",
+        "51-2,00",
+        "50,-500",
+        ",100",
+        "10,00+",
+        "1,00,000",
+        "100,"
+    ]
+)
+def test_malformed_comma_grouping(size):
+    assert evaluate_company_size({
+        "employee_range": size
+    }) is None
+
+
+@pytest.mark.parametrize(
+    "industry, country",
+    [
+        (" B2B SaaS", "United States"),
+        ("B2B SaaS ", "United States"),
+        ("B2B SaaS", " United States"),
+        ("B2B SaaS", "United States "),
+        (" B2B SaaS ", " United States ")
+    ]
+)
+def test_whitespace_normalisation(industry, country):
+    result = qualify_company(
+        {
+            "employee_count": 120,
+            "country": country
+        },
+        verified_industry=industry,
+        hiring_support=True
+    )
+
+    assert result["icp_score"] == 100
+    assert result["priority"] == "High"
+    assert result["missing_evidence"] == []

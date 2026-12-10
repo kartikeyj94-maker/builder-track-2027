@@ -231,11 +231,11 @@ Local test results:
 |---|---:|
 | HubSpot client | 10 |
 | Clay client | 23 |
-| Data mappers | 37 |
-| Qualification adapter | 39 |
+| Data mappers | 38 |
+| Qualification adapter | 52 |
 | CRM preview | 28 |
-| End-to-end pipeline | 10 |
-| Total | 147 |
+| End-to-end pipeline | 11 |
+| Total | 162 |
 
 External API and CLI calls are mocked in the regression suite.
 Tests do not require live credentials or consume search quota.

@@ -25,7 +25,7 @@ def fetch_company(company_id, token):
     response = requests.get(
         f"{BASE_URL}/crm/v3/objects/companies/{company_id}",
         headers={"Authorization": f"Bearer {token}"},
-        params={"properties": "name,domain,numberofemployees"},
+        params={"properties": "name,domain,numberofemployees,country"},
         timeout=15
     )
 

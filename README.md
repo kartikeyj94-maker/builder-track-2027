@@ -5,7 +5,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![Pytest](https://img.shields.io/badge/Pytest-463_locally_verified_tests-success)
+![Pytest](https://img.shields.io/badge/Pytest-478_locally_verified_tests-success)
 ![HubSpot](https://img.shields.io/badge/HubSpot-REST_API-FF7A59?logo=hubspot&logoColor=white)
 ![Clay](https://img.shields.io/badge/Clay-CLI_and_OAuth-7655D6)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI-2088FF?logo=githubactions&logoColor=white)
@@ -49,8 +49,8 @@ explainability and responsible automation.
 
 | Metric | Verified evidence |
 |---|---:|
-| Cumulative locally verified Python tests | 463 |
-| CRM integration regression tests | 147 |
+| Cumulative locally verified Python tests | 478 |
+| CRM integration regression tests | 162 |
 | FastAPI service tests | 201 |
 | Implemented REST endpoints | 10 |
 | CRM intelligence component tests | 85 |
@@ -60,13 +60,13 @@ explainability and responsible automation.
 | HubSpot practical labs completed | 15/16 |
 | Previously verified CI jobs passing | 3/3 |
 
-The 463-test total combines previously verified repository
-suites and the latest 147-test CRM integration suite.
+The 478-test total combines previously verified repository
+suites and the latest 162-test CRM integration suite.
 
 The new integration suite was verified locally on December 11,
 2026 (IST). CI verification for the new changes is pending.
 
-[Previously verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48582779473)
+[Previously verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48638660319)
 
 ---
 
@@ -74,7 +74,7 @@ The new integration suite was verified locally on December 11,
 
 | Project | Primary capability | Evidence |
 |---|---|---|
-| [GTM Intelligence & CRM Integration Engine](./learning/crm-integrations/) | Live platform integration and qualification | 147 tests |
+| [GTM Intelligence & CRM Integration Engine](./learning/crm-integrations/) | Live platform integration and qualification | 162 tests |
 | [Customer Onboarding & Health Engine](./customer-onboarding-engine/) | Customer deployment and post-sales automation | 10 REST endpoints |
 | [CRM Intelligence Assistant](./learning/CRM_INTELLIGENCE_README.md) | CRM data quality and operational intelligence | 85 component tests |
 | [B2B ICP Scoring Engine](./icp-scoring-engine/) | Configurable lead qualification | 20 tests |
@@ -207,11 +207,11 @@ No live CRM records were modified.
 |---|---:|
 | HubSpot client | 10 |
 | Clay client | 23 |
-| Data mappers | 37 |
-| Qualification adapter | 39 |
+| Data mappers | 38 |
+| Qualification adapter | 52 |
 | CRM preview | 28 |
-| End-to-end pipeline | 10 |
-| **Total** | **147** |
+| End-to-end pipeline | 11 |
+| **Total** | **162** |
 
 The regression suite covers API failures, authentication
 errors, invalid JSON, timeouts, malformed employee counts,
@@ -576,8 +576,8 @@ pipeline tests.
 | Domain normalisation | 33 |
 | ICP scoring engine | 20 |
 | API client foundations | 4 |
-| GTM intelligence and CRM integration | 147 |
-| **Cumulative locally verified Python tests** | **463** |
+| GTM intelligence and CRM integration | 162 |
+| **Cumulative locally verified Python tests** | **478** |
 
 JavaScript signal-scoring assertions have also passed
 previously.
@@ -629,7 +629,7 @@ The previous main-branch CI run passed all three jobs.
 CI verification of the latest integration changes is pending.
 
 [CI workflow](./.github/workflows/python-tests.yml) |
-[Previously verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48582779473)
+[Previously verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48638660319)
 
 Two previously observed non-blocking third-party dependency
 deprecation warnings remain in the onboarding test output.

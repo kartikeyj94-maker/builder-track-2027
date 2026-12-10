@@ -114,3 +114,28 @@ def test_demo_execution(capsys):
     assert "Priority: High" in output
     assert "Priority: Manual Review" in output
     assert "Priority: Low" in output
+
+def test_complete_hubspot_pipeline():
+    result = process_company(
+        {
+            "id": "123",
+            "properties": {
+                "name": "HubSpot Demo",
+                "domain": "hubspot-demo.example",
+                "numberofemployees": "280",
+                "country": "United States"
+            }
+        },
+        source="hubspot",
+        verified_industry="B2B SaaS",
+        hiring_support=True
+    )
+
+    qualification = result["qualification"]
+
+    assert qualification["icp_score"] == 100
+    assert qualification["priority"] == "High"
+    assert qualification["missing_evidence"] == []
+    assert qualification["score_components"]["geography"] == 20
+
+    assert result["crm_preview"]["crm_write_allowed"] is False
