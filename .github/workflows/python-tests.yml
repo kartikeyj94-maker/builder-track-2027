@@ -36,6 +36,10 @@ jobs:
       - name: API client tests
         run: python -m pytest learning/api-fundamentals/test_first_api_call.py -q
 
+      - name: CRM integration regression tests
+        working-directory: learning/crm-integrations
+        run: python -m pytest -q
+
   onboarding-tests:
     runs-on: ubuntu-latest
 
