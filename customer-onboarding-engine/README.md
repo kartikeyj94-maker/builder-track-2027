@@ -297,23 +297,33 @@ Tests save to temporary files and use a test-only webhook secret, so they never 
 | Job | What it runs |
 |---|---|
 | `onboarding-tests` | `pip install -r requirements.txt`, then `python -m pytest -q` in this folder |
-| `python-tests` | ICP scoring suite and CSV cleaner regression tests (other projects in this repo) |
+| `python-tests` | ICP scoring, CSV validation, lead classification, domain normalisation and API client tests |
 | `signal-tests` | JavaScript signal-scoring tests |
+
 
 ## 13. Verified test counts
 
-Verified on `main` at merge commit `6ee9817` (PR #10): the [GitHub Actions run 47914623370](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/47914623370) passed all three jobs, and the counts below were re-run locally on 2026-12-08.
+Verified locally on December 10, 2026, following the merge
+of PR #16 (commit `ba849d6`).
 
-| Scope | Command | Tests |
-|---|---|---|
-| **This folder** (what CI runs) | `python -m pytest -q` | **211 passed** |
-| of which: FastAPI service tests | `python -m pytest tests -q` | 201 |
-| of which: earlier learning scripts | `test_portfolio.py`, `test_practice.py` | 10 (7 + 3) |
-| **Repository-wide Python** | this folder + `icp-scoring-engine` (20) + `learning` (5) | **236 passed** |
+| Scope | Tests |
+|---|---:|
+| FastAPI service tests | 201 |
+| CRM Health Dashboard tests | 11 |
+| Earlier portfolio and practice tests | 10 |
+| Total onboarding project tests | 222 |
+| ICP scoring engine | 20 |
+| CSV validation and classification | 37 |
+| Domain normalisation | 33 |
+| API client | 4 |
+| **Repository-wide verified Python tests** | **316** |
 
-Service tests by file: `test_api.py` 144 · `test_health.py` 23 · `test_actions.py` 13 · `test_portfolio_summary.py` 11 · `test_storage.py` 10. They cover edge cases as well as the happy path: invalid and non-finite input, nested validation errors, date overflow, concurrent creates and updates, concurrent duplicate webhooks, storage failure, 47 webhook authentication and hardening cases, 14 go-live regression cases, 14 timestamp-freshness cases that simulate a slow body upload with a fake clock and no real sleeps, 16 stalled-upload cases that check the body read is bounded by the remaining window (including future-dated timestamps and the exact deadline) and is cancelled with its caller, and 2 OpenAPI replay-response cases (all added in PR #10).
+All three GitHub Actions jobs passed.
 
-*These numbers go stale. Re-run the commands before quoting them.*
+[Verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48435033404)
+
+Two non-blocking third-party dependency deprecation warnings
+remain.
 
 ## 14. Known limitations and future improvements
 
@@ -372,17 +382,81 @@ python3 portfolio_engine.py      # note: writes onboarding_report.json
 python3 -m pytest test_portfolio.py -q
 ```
 
-### CSV-powered CRM Health Dashboard v1.0
 
-[crm_health_dashboard.py](crm_health_dashboard.py) reads [five fictional records](crm_leads.csv), measures ownership and follow-up coverage, checks mandatory fields, and prints corrective actions.
+### CSV-powered CRM Health Dashboard
+
+[crm_health_dashboard.py](crm_health_dashboard.py)
+analyses synthetic CRM records and generates operational
+health metrics and corrective-action recommendations.
+
+#### Implemented capabilities
+
+- Reusable CSV loading and validation.
+- Ownership coverage calculation.
+- Follow-up coverage calculation.
+- Mandatory-field completeness checks.
+- Corrective-action reporting.
+- Separation of data loading, business logic and presentation.
+- Safe module imports without automatic report execution.
+
+#### Modular architecture
+
+| Function | Responsibility |
+|---|---|
+| `load_crm_data()` | Load and validate CRM records |
+| `calculate_kpis()` | Calculate operational metrics |
+| `generate_report()` | Present metrics and corrective actions |
+| `main()` | Coordinate execution |
+
+#### Run the dashboard
 
 ```bash
 python3 crm_health_dashboard.py
 ```
 
-**Verified mock-data output** (re-checked 2026-12-07): 5 records; **60%** owner coverage, **60%** follow-up coverage and **40%** complete required fields. An invalid follow-up value such as `unknown` raises `ValueError` rather than silently affecting KPIs.
+The dashboard accepts an explicit CSV path through `main(path)`.
+Without an explicit path, it prefers `crm_leads.csv` in the
+working directory and falls back to the bundled sample.
 
-**Limitations:** This is CLI output, not a web dashboard or live HubSpot integration. All records are currently counted as SQLs. It does not yet calculate overdue follow-ups or stale opportunities, or have dedicated dashboard unit tests. Planned: lifecycle-stage validation, dated follow-up and stale-deal checks, unit tests and a portfolio-ready visual.
+#### Verified demonstration
+
+| Metric | Synthetic result |
+|---|---:|
+| CRM records | 5 |
+| Ownership coverage | 60% |
+| Follow-up coverage | 60% |
+| Data completeness | 40% |
+
+#### Automated testing
+
+11 regression tests cover CSV loading, KPI calculations,
+empty datasets, invalid input, reporting and CSV path
+precedence.
+
+```bash
+python -m pytest test_crm_health_dashboard.py -q
+```
+
+[PR #16](https://github.com/kartikeyj94-maker/builder-track-2027/pull/16)
+introduced the modular architecture and addressed an automated
+code-review finding concerning CSV input selection.
+
+The correction passed regression tests and the GitHub review
+thread was resolved. A fresh Proofline confirmation has not
+been independently verified.
+
+#### Limitations
+
+- Offline command-line prototype.
+- Synthetic CRM data.
+- No live HubSpot or Salesforce connection.
+- All input records are currently counted as SQLs.
+- Lifecycle-stage validation, dated follow-up checks and
+  stale-opportunity detection remain future improvements.
+
+See the
+[CRM Intelligence Assistant](../learning/CRM_INTELLIGENCE_README.md)
+for the wider CRM intelligence toolkit.
 
 ### Additional learning artifacts
 
