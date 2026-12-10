@@ -41,7 +41,7 @@ def test_request_configuration(mock_get):
     mock_get.assert_called_once_with(
         "https://api.hubapi.com/crm/v3/objects/companies/123",
         headers={"Authorization": "Bearer fake-test-token"},
-        params={"properties": "name,domain,numberofemployees"},
+        params={"properties": "name,domain,numberofemployees,country"},
         timeout=15
     )
 

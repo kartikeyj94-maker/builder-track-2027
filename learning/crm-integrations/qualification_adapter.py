@@ -20,7 +20,6 @@ from icp_scorer import (
 )
 
 
-
 def evaluate_company_size(company):
     """Evaluate exact headcount or a known employee range."""
 
@@ -37,29 +36,45 @@ def evaluate_company_size(company):
     if not isinstance(size_range, str):
         return None
 
-    value = size_range.strip().replace(",", "")
+    value = size_range.strip()
+
+    number_pattern = r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)"
+
+    if not re.fullmatch(
+        rf"{number_pattern}(?:-{number_pattern}|\+)?",
+        value
+    ):
+        return None
+
+    value = value.replace(",", "")
 
     rules = CONFIG["company_size"]
     minimum = rules["min_employees"]
     maximum = rules["max_employees"]
 
-    if re.fullmatch(r"[0-9]+", value):
-        return score_company_size(int(value))
+    try:
+        if re.fullmatch(r"[0-9]+", value):
+            return score_company_size(int(value))
 
-    if re.fullmatch(r"[0-9]+\+", value):
-        lower = int(value[:-1])
+        if re.fullmatch(r"[0-9]+\+", value):
+            lower = int(value[:-1])
 
-        if lower > maximum:
-            return 0
+            if lower > maximum:
+                return 0
 
+            return None
+
+        match = re.fullmatch(
+            r"([0-9]+)-([0-9]+)", value
+        )
+
+        if not match:
+            return None
+
+        lower, upper = map(int, match.groups())
+
+    except ValueError:
         return None
-
-    match = re.fullmatch(r"([0-9]+)-([0-9]+)", value)
-
-    if not match:
-        return None
-
-    lower, upper = map(int, match.groups())
 
     if lower > upper:
         return None
@@ -86,14 +101,14 @@ def qualify_company(
         "company_size": evaluate_company_size(company),
 
         "industry": (
-            score_industry(verified_industry)
+            score_industry(verified_industry.strip())
             if isinstance(verified_industry, str)
             and verified_industry.strip()
             else None
         ),
 
         "geography": (
-            score_geography(country)
+            score_geography(country.strip())
             if isinstance(country, str)
             and country.strip()
             else None

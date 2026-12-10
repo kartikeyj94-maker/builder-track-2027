@@ -32,7 +32,8 @@ def map_hubspot_company(company):
         "company_id": company.get("id"),
         "company_name": properties.get("name"),
         "domain": properties.get("domain"),
-        "employee_count": employee_count
+        "employee_count": employee_count,
+        "country": properties.get("country")
     }
 
 
