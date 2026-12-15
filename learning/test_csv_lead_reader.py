@@ -226,3 +226,17 @@ def test_invalid_threshold_types(priority, review):
             priority_threshold=priority,
             review_threshold=review
         )
+
+def test_reject_non_integer_scores():
+    rows = [
+        {"company": "Acme", "score": 79.9},
+        {"company": "Stripe", "score": True},
+        {"company": "HubSpot", "score": 85},
+        {"company": "Salesforce", "score": "90"}
+    ]
+
+    clean, counts = validate_leads(rows)
+
+    assert len(clean) == 2
+    assert counts["invalid"] == 2
+    assert counts["priority"] == 2
