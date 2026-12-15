@@ -88,8 +88,14 @@ def validate_leads(
             counts['missing_company'] += 1
             continue
 
+        raw_score = row.get('score')
+
+        if isinstance(raw_score, bool) or not isinstance(raw_score, (int, str)):
+           counts['invalid'] += 1
+           continue
+
         try:
-            score = int(row.get('score'))
+            score = int(raw_score)
         except (ValueError, TypeError):
             counts['invalid'] += 1
             continue
