@@ -21,10 +21,8 @@ def test_invalid_does_not_reserve_company():
     assert len(clean) == 1
     assert counts == dict(total=3, priority=0, invalid=1, duplicate=0, missing_company=1)
 
-
 def test_empty():
     assert validate_leads([]) == ([], dict(total=0, priority=0, invalid=0, duplicate=0, missing_company=0))
-
 
 def test_file_roundtrip(tmp_path):
     source = tmp_path / 'in.csv'
@@ -240,3 +238,8 @@ def test_reject_non_integer_scores():
     assert len(clean) == 2
     assert counts["invalid"] == 2
     assert counts["priority"] == 2
+
+@pytest.mark.parametrize("score", [True, False, 79.9, 80.0, "85", None])
+def test_invalid_classification_score_types(score):
+    with pytest.raises(ValueError):
+        classify_lead(score)

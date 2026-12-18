@@ -27,6 +27,8 @@ def validate_thresholds(priority_threshold, review_threshold):
 def classify_lead(score, priority_threshold=80, review_threshold=50):
     validate_thresholds(priority_threshold, review_threshold)
 
+    if type(score) is not int:
+        raise ValueError(f"Score must be an integer, got {type(score).__name__}")
     if not 0 <= score <= 100:
         raise ValueError('Invalid lead score')
 
