@@ -53,6 +53,51 @@ def select_email(provider_a, provider_b, eligible):
 
     return {"email": None, "source": None, "status": "Needs research"}
 
+def enrich_contact(fetch_a, fetch_b, eligible):
+    """Call providers only when required, with timeout fallback."""
+
+    if eligible is not True:
+        return {
+            "email": None,
+            "source": None,
+            "status": "Not eligible",
+        }
+
+    errors = []
+
+    for source, fetch in (
+        ("Provider A", fetch_a),
+        ("Provider B", fetch_b),
+    ):
+        try:
+            candidate = fetch()
+        except TimeoutError:
+            errors.append(f"{source}: timeout")
+            continue
+
+        if is_valid_email(candidate):
+            result = {
+                "email": normalise_email(candidate),
+                "source": source,
+                "status": "Format validated",
+            }
+
+            if errors:
+                result["errors"] = errors
+
+            return result
+
+    result = {
+        "email": None,
+        "source": None,
+        "status": "Enrichment failed" if errors else "Needs research",
+    }
+
+    if errors:
+        result["errors"] = errors
+
+    return result
+
 if __name__ == "__main__":
     for value in [" ALEX@ACME.COM ", "N/A", "   ", "Unknown", None, 123]:
         print(repr(value), "->", repr(normalise_email(value)))
