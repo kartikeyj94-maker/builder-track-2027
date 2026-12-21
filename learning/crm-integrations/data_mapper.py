@@ -40,6 +40,9 @@ def map_hubspot_company(company):
 def map_clay_company(company):
     """Transform Clay company data into a standard schema."""
 
+    if not isinstance(company, dict):
+        raise ValueError("Company must be a dictionary")
+
     return {
         "source": "clay",
         "company_id": company.get("clay_company_id"),

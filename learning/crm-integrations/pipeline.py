@@ -3,17 +3,22 @@ import json
 
 from data_mapper import (
     map_clay_company,
-    map_hubspot_company
+    map_hubspot_company,
 )
-from qualification_adapter import qualify_company
-from crm_preview import build_crm_preview
 
+from qualification_adapter import qualify_company
+
+from crm_preview import (
+    build_crm_preview,
+    build_targeted_crm_preview,
+)
 
 def process_company(
     raw_company,
     source,
     verified_industry=None,
-    hiring_support=None
+    hiring_support=None,
+    crm_records=None
 ):
     """Normalise, qualify and prepare a CRM preview."""
 
@@ -32,13 +37,18 @@ def process_company(
         hiring_support=hiring_support
     )
 
-    preview = build_crm_preview(qualification)
-
-    return {
+    result = {
         "company": company,
         "qualification": qualification,
-        "crm_preview": preview
+        "crm_preview": build_crm_preview(qualification)
     }
+
+    if crm_records is not None:
+        result["targeted_crm_preview"] = (
+            build_targeted_crm_preview(qualification, crm_records)
+        )
+
+    return result
 
 
 def main():

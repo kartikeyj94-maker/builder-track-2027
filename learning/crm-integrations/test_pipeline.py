@@ -139,3 +139,49 @@ def test_complete_hubspot_pipeline():
     assert qualification["score_components"]["geography"] == 20
 
     assert result["crm_preview"]["crm_write_allowed"] is False
+
+@pytest.mark.parametrize("records, expected_status", [
+    (
+        [{
+            "id": "101",
+            "properties": {
+                "domain": "alpha.example",
+                "icp_score": None,
+                "icp_review_status": None,
+            },
+        }],
+        "matched",
+    ),
+    ([], "not_found"),
+    (
+        [
+            {"id": "101", "properties": {"domain": "alpha.example"}},
+            {"id": "102", "properties": {"domain": "alpha.example"}},
+        ],
+        "ambiguous",
+    ),
+])
+def test_targeted_clay_pipeline(records, expected_status):
+    result = process_company(
+        {
+            "name": "Alpha Demo",
+            "domain": "alpha.example",
+            "size": "51-200",
+            "country": "United States",
+        },
+        source="clay",
+        verified_industry="B2B SaaS",
+        hiring_support=True,
+        crm_records=records,
+    )
+
+    preview = result["targeted_crm_preview"]
+
+    assert preview["target_status"] == expected_status
+    assert preview["crm_write_allowed"] is False
+    assert preview["executed"] is False
+
+    if expected_status == "matched":
+        assert preview["payload"]["properties"]["icp_score"] == "100"
+    else:
+        assert preview["payload"] is None

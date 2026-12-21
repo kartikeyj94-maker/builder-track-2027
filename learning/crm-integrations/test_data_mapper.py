@@ -199,3 +199,8 @@ def test_hubspot_missing_country():
     })
 
     assert result["country"] is None
+
+@pytest.mark.parametrize("company", [None, [], "invalid", 123])
+def test_invalid_clay_company_input(company):
+    with pytest.raises(ValueError):
+        map_clay_company(company)
