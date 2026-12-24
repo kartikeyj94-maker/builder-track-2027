@@ -1,0 +1,168 @@
+{
+    "info": {
+        "name": "Builder Track - Mock CRM API Lab",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://127.0.0.1:8001"
+        },
+        {
+            "key": "mock_crm_token",
+            "value": ""
+        }
+    ],
+    "item": [
+        {
+            "name": "GET - Retrieve Contact",
+            "request": {
+                "method": "GET",
+                "url": "{{base_url}}/contacts/1",
+                "auth": {
+                    "type": "bearer",
+                    "bearer": [
+                        {
+                            "key": "token",
+                            "value": "{{mock_crm_token}}",
+                            "type": "string"
+                        }
+                    ]
+                }
+            },
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"HTTP 200\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "name": "POST - Create Contact",
+            "request": {
+                "method": "POST",
+                "url": "{{base_url}}/contacts",
+                "auth": {
+                    "type": "bearer",
+                    "bearer": [
+                        {
+                            "key": "token",
+                            "value": "{{mock_crm_token}}",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"firstname\": \"Rahul\",\n    \"lastname\": \"Mehta\",\n    \"email\": \"rahul@example.com\",\n    \"company\": \"Delhi SaaS Demo\",\n    \"jobtitle\": \"Head of Growth\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            },
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"HTTP 201\", function () {",
+                            "    pm.response.to.have.status(201);",
+                            "});"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "name": "POST - Invalid Contact",
+            "request": {
+                "method": "POST",
+                "url": "{{base_url}}/contacts",
+                "auth": {
+                    "type": "bearer",
+                    "bearer": [
+                        {
+                            "key": "token",
+                            "value": "{{mock_crm_token}}",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"firstname\": \"Rahul\",\n    \"lastname\": \"Mehta\",\n    \"email\": \"invalid-email\",\n    \"company\": \"Delhi SaaS Demo\",\n    \"jobtitle\": \"Head of Growth\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            },
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"HTTP 400\", function () {",
+                            "    pm.response.to.have.status(400);",
+                            "});"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "name": "GET - Invalid Authentication",
+            "request": {
+                "method": "GET",
+                "url": "{{base_url}}/contacts/1",
+                "auth": {
+                    "type": "bearer",
+                    "bearer": [
+                        {
+                            "key": "token",
+                            "value": "invalid-test-token",
+                            "type": "string"
+                        }
+                    ]
+                }
+            },
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"HTTP 401\", function () {",
+                            "    pm.response.to.have.status(401);",
+                            "});"
+                        ]
+                    }
+                }
+            ]
+        }
+    ]
+}

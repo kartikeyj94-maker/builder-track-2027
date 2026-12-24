@@ -38,7 +38,7 @@ jobs:
         run: python -m pip install -r learning/api-fundamentals/requirements.txt
 
       - name: API client tests
-        run: python -m pytest learning/api-fundamentals/test_first_api_call.py -q
+        run: python -m pytest learning/api-fundamentals/test_first_api_call.py learning/api-fundamentals/test_contact_api_lab.py -q
 
       - name: CRM integration regression tests
         working-directory: learning/crm-integrations
