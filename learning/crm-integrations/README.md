@@ -198,7 +198,12 @@ The company search consumed three results from the reported
 Company search requests are bounded to reduce accidental
 quota consumption. Automatic retries are not implemented.
 
-Direct Clay REST authentication was not successfully established.
+Direct Clay REST API authentication was successfully
+validated on December 26, 2026.
+
+Both Clay and HubSpot were accessed through Python,
+Postman and Terminal/cURL.
+
 Table-level access was restricted by workspace entitlements.
 
 ## Data Quality and Safety
@@ -274,3 +279,28 @@ This project demonstrates practical experience in:
 Developed as part of Builder Track 2027, combining commercial
 GTM and Revenue Operations experience with hands-on software
 engineering.
+
+## Live GTM API Validation — December 26, 2026
+
+### Verified capabilities
+
+- Live HubSpot company retrieval.
+- Live Clay REST API authentication.
+- Clay credit-balance retrieval.
+- Bounded company search and data retrieval.
+- Python-based data normalisation and ICP qualification.
+- Missing evidence routed to manual review.
+- CRM domain mismatch protection.
+- Secure credential storage via Keychain and Postman Vault.
+- Human approval gates and dry-run CRM previews.
+
+### Testing
+
+- 8 new automated tests passed.
+- 435 total learning-suite tests passed.
+- Zero live CRM writes executed.
+
+### Limitations
+
+Live CRM creation and updates remain disabled.
+The integration operates in dry-run mode.
