@@ -336,3 +336,55 @@ module, designated test portal and approved synthetic emails.
 The existing GTM qualification pipeline remains read-only.
 No production CRM records were intentionally modified.
 General-purpose synchronisation is not yet implemented.
+
+## Clay-to-HubSpot Contact Synchronisation — December 27, 2026
+
+### Verified capabilities
+
+- Clay CSV extraction and Python ingestion.
+- CSV schema validation and strict Boolean conversion.
+- Bounded processing of up to 50 input records.
+- Contact field mapping and validation.
+- Within-batch duplicate protection.
+- Live HubSpot email-based duplicate detection.
+- Synthetic test-contact allowlisting.
+- Explicit human approval before CRM creation.
+- Post-creation verification of five contact properties.
+- Uncertain write detection without automatic retries.
+
+### Live validation results
+
+| Metric | Result |
+|---|---|
+| Clay records processed | 3 |
+| New contacts created | 1 |
+| Existing duplicates blocked | 1 |
+| Unverified contacts blocked | 1 |
+| Additional writes on repeat execution | 0 |
+| New automated tests | 22 |
+| Total learning regression tests | 470 |
+
+### Run the dry-run preview
+
+    python learning/crm-integrations/clay_hubspot_sync.py --csv PATH_TO_CSV --check-hubspot
+
+### Failure reconciliation
+
+If a write outcome is unknown, stop automatic execution.
+Repeat only the read-only duplicate check and inspect the
+contact in HubSpot. Compare all submitted properties.
+If the outcome remains uncertain, require human review
+before considering a fresh write.
+
+### Current limitations
+
+- Clay table API access is restricted by workspace entitlements.
+- Contact ingestion uses manually exported CSV data.
+- Email verification is simulated using synthetic test data.
+- Live writes are limited to one designated synthetic contact.
+- Company association and automatic owner assignment are not
+  implemented.
+- ICP qualification is not yet connected to the contact write path.
+- Automated reconciliation, general-purpose upserts, durable
+  audit logs and unattended production synchronisation remain
+  future work.
