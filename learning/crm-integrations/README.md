@@ -304,3 +304,35 @@ engineering.
 
 Live CRM creation and updates remain disabled.
 The integration operates in dry-run mode.
+
+## Live HubSpot Contact Creation — December 27, 2026
+
+### Verified capabilities
+
+- Dedicated HubSpot developer test account.
+- Scoped Service Key authentication.
+- Live contact creation through Postman and Python.
+- Email-based duplicate detection.
+- Dry-run previews by default.
+- Explicit human approval before Python writes.
+- Automatic post-creation record verification.
+- Repeat-execution duplicate prevention.
+- Secure credential isolation using macOS Keychain
+  and Postman Vault.
+
+### Validation results
+
+- 2 synthetic contacts successfully created and verified.
+- Duplicate creation blocked on repeat execution.
+- Invalid approval rejected.
+- 13 new automated tests passed.
+- 448 total learning-suite tests passed.
+
+### Safety and limitations
+
+Live writes are restricted to the separate contact-writer
+module, designated test portal and approved synthetic emails.
+
+The existing GTM qualification pipeline remains read-only.
+No production CRM records were intentionally modified.
+General-purpose synchronisation is not yet implemented.
