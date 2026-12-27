@@ -73,31 +73,80 @@ Invalid scores and invalid threshold configurations are rejected.
 
 These are synthetic demonstration results, not customer outcomes.
 
-## Installation and execution
+## Reproducible quickstart
 
-Requirements: Python 3.13.
+Requirements: Python 3.13. The two demonstration modules below use only the Python standard library. No API key, CRM account, or network request is needed after cloning.
 
 From the repository root:
 
 ```bash
+git clone https://github.com/kartikeyj94-maker/builder-track-2027.git
+cd builder-track-2027
 python3 -m venv .venv
 source .venv/bin/activate
 
-python -m pip install -r customer-onboarding-engine/requirements.txt
-python -m pip install -r learning/api-fundamentals/requirements.txt
+python - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import sys
 
-python learning/csv_lead_reader.py
-python customer-onboarding-engine/crm_health_dashboard.py
+root = Path.cwd()
+sys.path.insert(0, str(root / "learning"))
+import csv_lead_reader
+
+sys.path.insert(0, str(root / "customer-onboarding-engine"))
+import crm_health_dashboard
+
+with TemporaryDirectory() as tmp:
+    print("=== LEAD VALIDATION ENGINE ===")
+    csv_lead_reader.main(
+        root / "learning/leads.csv",
+        Path(tmp) / "clean_leads.csv"
+    )
+    print("\n=== CRM HEALTH REPORT ===")
+    crm_health_dashboard.main(
+        root / "customer-onboarding-engine/crm_leads.csv"
+    )
+PY
 ```
 
-The CRM dashboard prefers a CSV in the working directory when
-available and otherwise uses its bundled sample.
+The demonstration explicitly selects the bundled sample CSVs and exports the cleaned leads into a temporary directory, avoiding changes to tracked files. The temporary output is removed automatically when the script ends.
+
+### Reproduced output — December 27, 2026
+
+The following results were reproduced locally from the bundled demonstration data:
+
+```text
+=== LEAD VALIDATION ENGINE ===
+Total priority leads: 3
+Total leads checked: 7
+Invalid scores: 1
+Missing company names: 1
+Duplicate records: 1
+Validated unique leads: 4
+Overall qualification rate: 42.9%
+Clean-lead qualification rate: 75.0%
+
+=== CRM HEALTH REPORT ===
+Total SQLs: 5
+Assigned SQLs: 3
+Ownership coverage: 60.0%
+SQLs with follow-ups: 3
+Follow-up coverage: 60.0%
+Complete records: 2
+Data completeness: 40.0%
+```
+
+The dashboard also identifies specific synthetic records needing owner assignment, follow-up scheduling or missing-email remediation. The qualification rates illustrate why revenue teams should measure lead quality after cleaning, while the dashboard makes incomplete CRM processes visible. These are demonstration metrics, not measured customer or revenue outcomes.
 
 ## Automated testing
 
-From the repository root:
+From the repository root, install the test dependencies and execute:
 
 ```bash
+python -m pip install pytest
+python -m pip install -r customer-onboarding-engine/requirements.txt
+python -m pip install -r learning/api-fundamentals/requirements.txt
 python -m pytest learning/test_csv_lead_reader.py \
   learning/test_domain_normalizer.py \
   customer-onboarding-engine/test_crm_health_dashboard.py \
@@ -128,7 +177,7 @@ Separate experiments explore:
 
 See the [HubSpot case study](hubspot-ai/30-day-crm-audit-rebuild.md).
 
-These experiments are not connected to the Python toolkit.
+These experiments are separate from the standalone CLI toolkit. Subsequent [CRM integration work](crm-integrations/README.md) includes authenticated API integrations and an event-driven dry-run review pipeline; see [PR #34](https://github.com/kartikeyj94-maker/builder-track-2027/pull/34).
 
 ## Engineering evidence
 
@@ -143,7 +192,7 @@ These experiments are not connected to the Python toolkit.
 
 - Python demonstrations use synthetic CRM data.
 - Classification is deterministic, not LLM-powered.
-- No live CRM API integration or production deployment.
+- This standalone demonstration does not call a live CRM API or run as a production deployment. Separate integration experiments are documented above.
 - Domain normalisation does not verify DNS or domain ownership.
 - The dashboard is command-line based.
 - Development is mentor-guided and AI-assisted.
@@ -153,7 +202,7 @@ These experiments are not connected to the Python toolkit.
 
 - Implement the planned read-only CRM summary API.
 - Introduce structured API response validation.
-- Develop CRM integration and workflow automation.
+- Extend the separate CRM integration and workflow automation experiments.
 - Introduce LLM-powered qualification with human review.
 - Expand evaluation, monitoring and deployment capabilities.
 
