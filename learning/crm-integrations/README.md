@@ -458,9 +458,7 @@ Clay → n8n → Cloudflare Tunnel → FastAPI
 This is a development prototype, not a production deployment.
 
 The Cloudflare Quick Tunnel provides temporary connectivity.
-Company enrichment, complete ICP scoring from verified evidence,
-review resolution, replay protection and production deployment
-remain future enhancements.
+At the time of this December 27 demonstration, company enrichment, complete ICP scoring from verified evidence, review resolution, replay protection and production deployment remained future enhancements. See the December 28 review-governance section below for the subsequent review-resolution implementation.
 
 Duplicate protection applies to identical snapshots rather
 than arbitrary event identifiers. Changed snapshots can
@@ -481,3 +479,113 @@ The local development API was exercised through the Postman desktop collection r
 ![Postman collection runner: seven successful test scenarios, 17 assertions and zero errors](postman/evidence/collection-run.webp)
 
 This is local functional testing, not a production availability or performance benchmark.
+
+---
+
+## Human-in-the-Loop Review and Governance
+
+**Completed:** December 28, 2026  
+**Scope:** Guided development prototype using synthetic data; review decisions are preview-only.
+
+### Why human review matters
+
+Automated qualification can prioritise records, but incomplete enrichment or unverified contacts must not silently enter a CRM write path. The human review service separates the decision from execution, prevents ineligible approvals and records the reason for each accepted state transition.
+
+### Decision workflow
+
+```mermaid
+flowchart TD
+    A["Qualified contact snapshot in SQLite"] --> B["POST /reviews/{queue_id}/decision"]
+    B --> C{"Reviewer authenticated and request valid?"}
+    C -->|No| X["Reject request; no decision recorded"]
+    C -->|Yes| D{"Open review record and contact not blocked?"}
+    D -->|No| X
+    D -->|Yes| E{"Reviewer decision"}
+    E -->|Hold| H["held"]
+    E -->|Reject| R["rejected"]
+    E -->|Approve| F{"Contact approved and company evidence complete?"}
+    F -->|No| X
+    F -->|Yes| P["approved_for_preview"]
+    H --> S["Atomic queue update and audit event"]
+    R --> S
+    P --> S
+    S --> Z["Zero CRM writes"]
+    H -. "Review again" .-> B
+```
+
+A held record may subsequently be reviewed. Rejected and approved-for-preview records are terminal; a repeated or unchanged decision is refused.
+
+### API contract and decision examples
+
+**POST** `/reviews/{queue_id}/decision` in [review_api.py](review_api.py)
+
+- Supply a 64-character lowercase hexadecimal queue ID and the separate `X-Review-Token` header.
+- Configure the reviewer identity and database path through environment variables; never put tokens in request bodies, logs or source control.
+- The JSON body accepts exactly a decision (`approve`, `reject` or `hold`) and a non-blank reason of 1–500 characters.
+
+Example request bodies (synthetic):
+
+| Reviewer action | JSON body | Expected result |
+|---|---|---|
+| Approve after evidence verification | `{"decision":"approve","reason":"Evidence verified"}` | `approved_for_preview` if eligible |
+| Reject because account is not suitable | `{"decision":"reject","reason":"Not suitable"}` | `rejected` |
+| Hold for more investigation | `{"decision":"hold","reason":"Check details"}` | `held`, available for later review |
+
+Reject and hold are covered by automated decision and persistence tests; the actual manual demonstration below exercised approval and blocked approvals.
+
+### Explainable eligibility rules
+
+| Guard | Behaviour |
+|---|---|
+| Reviewer authentication | Missing/invalid review token: HTTP 401; missing reviewer configuration: HTTP 503. Ingestion authentication does not grant review authority. |
+| Open state | Only `pending_contact_approval`, `pending_company_evidence`, `pending_qualification_review` and `held` are open for review. |
+| Contact blocked | Blocked contact previews cannot be approved, rejected or held through this review service. |
+| Contact not approved | A pending contact may be held or rejected, but approval requires `approved_preview`. |
+| Company evidence | Approval requires an empty missing-evidence list and an integer ICP score (not null, Boolean, string or float). The reviewer cannot override missing evidence. |
+| Terminal or unchanged status | HTTP 409; no additional audit event. |
+| Unknown record / unavailable database | HTTP 404 / 503 respectively. |
+
+These are deterministic business rules, not LLM decisions or an automatic score-threshold approval. See [decision logic](review_decision.py), [decision tests](test_review_decision.py) and [API tests](test_review_api.py).
+
+### Actual local end-to-end demonstration
+
+On December 28, the development demo queued two synthetic company qualification snapshots: one with verified industry and hiring support (ICP score 100, no missing evidence), and one without company evidence (no score; missing industry and buying signal).
+
+| Scenario | Observed HTTP status | Observed outcome |
+|---|---:|---|
+| Approve complete record | 200 | `pending_qualification_review` → `approved_for_preview`; audit event ID 1 |
+| Approve incomplete record | 409 | `Complete company evidence is required` |
+| Repeat approval on closed record | 409 | `Record is not open for review` |
+
+The successful response reported `crm_write_allowed: false` and `crm_writes_executed: 0`.
+
+### SQLite audit evidence
+
+The local demo used a separate database outside the repository. Readback showed:
+
+| Check | Observed result |
+|---|---|
+| `PRAGMA integrity_check` | `ok` |
+| `review_queue` row count | 2 |
+| `review_audit` row count | 1 |
+
+A successful transition updates the queue and inserts an audit event in one SQLite transaction. Audit fields include the queue ID, previous and new status, decision, configured reviewer identity, reason and timestamp. The automated [store tests](test_review_store.py) cover hold-to-reject transitions, terminal-state protection and rollback when an audit insert fails.
+
+### Reproduce the automated checks
+
+From the repository root, using the existing Python learning environment:
+
+```bash
+python -m pytest learning/crm-integrations/test_review_decision.py learning/crm-integrations/test_review_store.py learning/crm-integrations/test_review_api.py -q
+python -m pytest learning -q
+```
+
+- 38 new decision, persistence and API test cases passed.
+- 540/540 learning-suite tests passed locally on merged main; two dependency deprecation warnings, zero test failures.
+- [Implementation PR #35](https://github.com/kartikeyj94-maker/builder-track-2027/pull/35): merged; seven checks passed, including Proofline.
+- [Passing GitHub Actions PR workflow](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/52178011403).
+- [Merged implementation commit](https://github.com/kartikeyj94-maker/builder-track-2027/commit/e00fd7b918242423e44e80147daeecee9d41532b).
+
+### Limitations
+
+This is a local, AI-assisted development prototype. Approval authorises a preview only—it does not execute a CRM write, send outreach or deploy a production service. The configured reviewer identity uses shared-secret authentication, not individual identity federation or enterprise RBAC. The SQLite audit trail is transactional, not an immutable external audit system. Full production security, replay protection, deployment and independent proficiency assessment remain separate work.
