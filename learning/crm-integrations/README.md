@@ -397,6 +397,8 @@ before considering a fresh write.
 **Completed:** December 27, 2026
 **Environment:** Development / dry run
 
+[Watch the narrated GTM pipeline demo (2:38)](https://youtu.be/d0H2qNCnqWk) — Clay → n8n → FastAPI → SQLite, with qualification safeguards, duplicate prevention and zero CRM writes in this synthetic-data development demonstration.
+
 ### Architecture
 
 Clay → n8n → Cloudflare Tunnel → FastAPI
