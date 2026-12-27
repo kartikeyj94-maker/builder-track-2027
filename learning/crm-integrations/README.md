@@ -388,3 +388,81 @@ before considering a fresh write.
 - Automated reconciliation, general-purpose upserts, durable
   audit logs and unattended production synchronisation remain
   future work.
+
+
+---
+
+## Event-Driven GTM Review Pipeline
+
+**Completed:** December 27, 2026
+**Environment:** Development / dry run
+
+### Architecture
+
+Clay → n8n → Cloudflare Tunnel → FastAPI
+→ Contact Validation → ICP Qualification
+→ SQLite Review Queue
+
+### Capabilities
+
+- Authenticated webhook ingestion using FastAPI.
+- Separate authentication credentials for Clay and n8n.
+- Strict Pydantic payload validation.
+- Explicit null-to-false checkbox normalisation in n8n.
+- CRM contact payload previews.
+- Evidence-based qualification and manual review routing.
+- Persistent SQLite review queue.
+- SHA-256 snapshot-based duplicate protection.
+- Recovery of persisted records after application restart.
+
+### API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /health | Service health check |
+| POST | /webhooks/clay | Authenticated contact ingestion |
+
+### Live Validation
+
+| Scenario | Result |
+|---|---|
+| Verified and approved contact | approved_preview |
+| Unverified contact | blocked_unverified_email |
+| Missing human approval | pending_review |
+| Missing company evidence | pending_company_evidence |
+| Identical repeated submission | No duplicate record |
+| Application restart | Existing record preserved |
+
+### Security and Governance
+
+- Webhook secrets are stored outside source control.
+- Backend authentication uses the X-GTM-Token header.
+- Review persistence is disabled by default.
+- Persistence is restricted to synthetic test contacts.
+- The SQLite database is stored outside the repository.
+- CRM writes remain disabled.
+- Missing qualification evidence is never fabricated.
+
+### Test Coverage
+
+- 26 webhook API tests passed.
+- 6 review queue tests passed.
+- 502 total learning regression tests passed.
+- 2 dependency deprecation warnings.
+- Zero CRM writes during the integration demonstration.
+
+### Limitations
+
+This is a development prototype, not a production deployment.
+
+The Cloudflare Quick Tunnel provides temporary connectivity.
+Company enrichment, complete ICP scoring from verified evidence,
+review resolution, replay protection and production deployment
+remain future enhancements.
+
+Duplicate protection applies to identical snapshots rather
+than arbitrary event identifiers. Changed snapshots can
+produce new review records.
+
+n8n's immediate webhook acknowledgement confirms receipt,
+not successful completion of downstream processing.
