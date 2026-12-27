@@ -139,6 +139,10 @@ Data completeness: 40.0%
 
 The dashboard also identifies specific synthetic records needing owner assignment, follow-up scheduling or missing-email remediation. The qualification rates illustrate why revenue teams should measure lead quality after cleaning, while the dashboard makes incomplete CRM processes visible. These are demonstration metrics, not measured customer or revenue outcomes.
 
+### Execution evidence
+
+![CRM health dashboard — locally reproduced on December 27, 2026 using synthetic sample records](docs/evidence/crm-health-dashboard.webp)
+
 ## Automated testing
 
 From the repository root, install the test dependencies and execute:
