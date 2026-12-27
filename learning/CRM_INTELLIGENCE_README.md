@@ -164,7 +164,9 @@ Verified on December 10, 2026:
 | Total | 85 |
 
 Across the wider repository, 316 Python tests passed,
-alongside the JavaScript scoring assertions.
+alongside the JavaScript scoring assertions at that earlier checkpoint.
+
+On December 27, 2026, the same four-suite command above was run again locally: **92 passed in 0.14 seconds**. This supersedes the historical total of 85 for this regression check; individual suite counts were not measured separately in the new run.
 
 ## Complementary GTM experiments
 
