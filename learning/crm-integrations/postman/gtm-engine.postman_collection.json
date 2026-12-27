@@ -1,0 +1,275 @@
+{
+  "info": {
+    "name": "GTM Intelligence Engine | Local dry-run API evidence",
+    "description": "Synthetic cases only. Start a local server with the review DB environment variable unset. Set gtm_webhook_token locally to the disposable demo server token. Never export actual credentials. All cases are dry-run and no CRM writes are allowed.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8002",
+      "type": "string"
+    },
+    {
+      "key": "gtm_webhook_token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Health check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test('Healthy and CRM writes disabled', function () { const r = pm.response.json(); pm.expect(r.status).to.eql('healthy'); pm.expect(r.crm_writes_enabled).to.eql(false); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/health"
+      },
+      "response": []
+    },
+    {
+      "name": "02 Approved preview",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test('Preview is approved_preview', function () { pm.expect(pm.response.json().preview.status).to.eql('approved_preview'); });",
+              "pm.test('CRM writes remain zero', function () { pm.expect(pm.response.json().crm_writes_executed).to.eql(0); });",
+              "pm.test('Review queue disabled', function () { pm.expect(pm.response.json().queue.status).to.eql('disabled'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-GTM-Token",
+            "value": "{{gtm_webhook_token}}"
+          }
+        ],
+        "url": "{{base_url}}/webhooks/clay",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"First Name\": \"Ananya\",\n  \"Last Name\": \"Sync Test\",\n  \"Work Email\": \"ananya.sync-test@example.com\",\n  \"Company Name\": \"Merivanta Systems - TEST\",\n  \"Job Title\": \"Head of Growth\",\n  \"Email Verified\": true,\n  \"Human Approved\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 Unverified email blocked",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test('Preview is blocked_unverified_email', function () { pm.expect(pm.response.json().preview.status).to.eql('blocked_unverified_email'); });",
+              "pm.test('CRM writes remain zero', function () { pm.expect(pm.response.json().crm_writes_executed).to.eql(0); });",
+              "pm.test('Review queue disabled', function () { pm.expect(pm.response.json().queue.status).to.eql('disabled'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-GTM-Token",
+            "value": "{{gtm_webhook_token}}"
+          }
+        ],
+        "url": "{{base_url}}/webhooks/clay",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"First Name\": \"Ananya\",\n  \"Last Name\": \"Sync Test\",\n  \"Work Email\": \"ananya.sync-test@example.com\",\n  \"Company Name\": \"Merivanta Systems - TEST\",\n  \"Job Title\": \"Head of Growth\",\n  \"Email Verified\": false,\n  \"Human Approved\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 Pending human approval",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test('Preview is pending_review', function () { pm.expect(pm.response.json().preview.status).to.eql('pending_review'); });",
+              "pm.test('CRM writes remain zero', function () { pm.expect(pm.response.json().crm_writes_executed).to.eql(0); });",
+              "pm.test('Review queue disabled', function () { pm.expect(pm.response.json().queue.status).to.eql('disabled'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-GTM-Token",
+            "value": "{{gtm_webhook_token}}"
+          }
+        ],
+        "url": "{{base_url}}/webhooks/clay",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"First Name\": \"Ananya\",\n  \"Last Name\": \"Sync Test\",\n  \"Work Email\": \"ananya.sync-test@example.com\",\n  \"Company Name\": \"Merivanta Systems - TEST\",\n  \"Job Title\": \"Head of Growth\",\n  \"Email Verified\": true,\n  \"Human Approved\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 Missing authentication",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/webhooks/clay",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"First Name\": \"Ananya\",\n  \"Last Name\": \"Sync Test\",\n  \"Work Email\": \"ananya.sync-test@example.com\",\n  \"Company Name\": \"Merivanta Systems - TEST\",\n  \"Job Title\": \"Head of Growth\",\n  \"Email Verified\": true,\n  \"Human Approved\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 Incorrect authentication",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-GTM-Token",
+            "value": "intentionally-invalid-token"
+          }
+        ],
+        "url": "{{base_url}}/webhooks/clay",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"First Name\": \"Ananya\",\n  \"Last Name\": \"Sync Test\",\n  \"Work Email\": \"ananya.sync-test@example.com\",\n  \"Company Name\": \"Merivanta Systems - TEST\",\n  \"Job Title\": \"Head of Growth\",\n  \"Email Verified\": true,\n  \"Human Approved\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 Invalid Boolean type",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-GTM-Token",
+            "value": "{{gtm_webhook_token}}"
+          }
+        ],
+        "url": "{{base_url}}/webhooks/clay",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"First Name\": \"Ananya\",\n  \"Last Name\": \"Sync Test\",\n  \"Work Email\": \"ananya.sync-test@example.com\",\n  \"Company Name\": \"Merivanta Systems - TEST\",\n  \"Job Title\": \"Head of Growth\",\n  \"Email Verified\": \"true\",\n  \"Human Approved\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}
