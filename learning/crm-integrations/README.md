@@ -466,3 +466,16 @@ produce new review records.
 
 n8n's immediate webhook acknowledgement confirms receipt,
 not successful completion of downstream processing.
+
+---
+
+## REST API verification — Postman
+
+The local development API was exercised through the Postman desktop collection runner on December 27, 2026, using synthetic test contacts. All seven requests and all 17 assertions passed; no failures, skipped assertions or runner errors were reported. CRM writes remained disabled and review queue persistence was disabled for this run.
+
+- [API contract and reproduction guide](postman/README.md)
+- [Importable Postman collection](postman/gtm-engine.postman_collection.json)
+
+![Postman collection runner: seven successful test scenarios, 17 assertions and zero errors](postman/evidence/collection-run.webp)
+
+This is local functional testing, not a production availability or performance benchmark.
