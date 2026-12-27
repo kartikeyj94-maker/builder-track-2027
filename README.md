@@ -5,7 +5,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![Pytest](https://img.shields.io/badge/Pytest-478_locally_verified_tests-success)
+![Pytest](https://img.shields.io/badge/Pytest-502_learning_tests_passed-success)
 ![HubSpot](https://img.shields.io/badge/HubSpot-REST_API-FF7A59?logo=hubspot&logoColor=white)
 ![Clay](https://img.shields.io/badge/Clay-CLI_and_OAuth-7655D6)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI-2088FF?logo=githubactions&logoColor=white)
@@ -49,24 +49,24 @@ explainability and responsible automation.
 
 | Metric | Verified evidence |
 |---|---:|
-| Cumulative locally verified Python tests | 478 |
-| CRM integration regression tests | 162 |
+| Latest learning regression suite (Dec 27) | 502 |
+| New webhook and SQLite queue tests (included in 502) | 32 |
 | FastAPI service tests | 201 |
 | Implemented REST endpoints | 10 |
 | CRM intelligence component tests | 85 |
-| Live external platform connections | 2 |
+| Live external integration demonstrations | HubSpot, Clay, n8n |
 | Clay account research experiment | 20 companies |
 | Live Clay company search | 3 results |
 | HubSpot practical labs completed | 15/16 |
 | Previously verified CI jobs passing | 3/3 |
 
-The 478-test total combines previously verified repository
-suites and the latest 162-test CRM integration suite.
+On December 27, 2026, `python -m pytest learning -q` returned
+502 passing tests and two non-blocking dependency warnings.
+This is the learning suite, not a combined count across standalone
+projects. PR #34 and its post-merge CI passed.
 
-The new integration suite was verified locally on December 11,
-2026 (IST). Post-merge CI passed all three jobs.
-
-[Previously verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48641438226)
+[PR #34](https://github.com/kartikeyj94-maker/builder-track-2027/pull/34) |
+[Post-merge CI](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/52125974524)
 
 ---
 
@@ -74,7 +74,7 @@ The new integration suite was verified locally on December 11,
 
 | Project | Primary capability | Evidence |
 |---|---|---|
-| [GTM Intelligence & CRM Integration Engine](./learning/crm-integrations/) | Live platform integration and qualification | 162 tests |
+| [GTM Intelligence & CRM Integration Engine](./learning/crm-integrations/) | Live event-driven intake, qualification safeguards and persistent review queue | [PR #34](https://github.com/kartikeyj94-maker/builder-track-2027/pull/34) |
 | [Customer Onboarding & Health Engine](./customer-onboarding-engine/) | Customer deployment and post-sales automation | 10 REST endpoints |
 | [CRM Intelligence Assistant](./learning/CRM_INTELLIGENCE_README.md) | CRM data quality and operational intelligence | 85 component tests |
 | [B2B ICP Scoring Engine](./icp-scoring-engine/) | Configurable lead qualification | 20 tests |
@@ -88,11 +88,45 @@ three flagship projects defined in the Builder Track roadmap.
 
 ## 01. GTM Intelligence & CRM Integration Engine
 
-**Python · HubSpot REST API · Clay CLI · OAuth · Pytest**
+**Python · FastAPI · Pydantic · HubSpot REST API · Clay · n8n · SQLite · Pytest**
 
 A GTM engineering prototype that connects external company
 intelligence and CRM data with configurable qualification
 logic and human-reviewed CRM update previews.
+
+### Latest milestone — Event-driven GTM review pipeline (December 27, 2026)
+
+```mermaid
+flowchart LR
+    A[Clay contact] --> B[n8n webhook and HTTP request]
+    B --> C[Temporary Cloudflare HTTPS tunnel]
+    C --> D[Authenticated FastAPI endpoint]
+    D --> E[Strict validation and CRM preview]
+    E --> F[Qualification safeguards]
+    F --> G[SQLite review queue]
+```
+
+Live synthetic-contact testing verified the full transport path,
+separate header authentication, fail-closed checkbox normalisation,
+email verification and contact approval gates. Missing company
+evidence routes to manual review without inventing a score.
+
+SQLite persistence is opt-in and restricted to synthetic test contacts.
+Canonical JSON snapshots are hashed with SHA-256 and inserted against
+a unique queue ID. Repeated identical submissions and server restarts
+were verified to preserve exactly one record.
+
+- 26 webhook API tests and 6 review queue tests passed.
+- 502 learning-suite tests passed after merge.
+- Zero CRM writes in this webhook demonstration.
+- Temporary tunnel; no permanent production hosting.
+
+Earlier controlled tests separately verified Clay REST authentication,
+HubSpot retrieval and three synthetic contact creations in a designated
+HubSpot test portal. These are not an automated production CRM write path.
+
+[Live integration documentation](./learning/crm-integrations/README.md#event-driven-gtm-review-pipeline) ·
+[PR #34](https://github.com/kartikeyj94-maker/builder-track-2027/pull/34)
 
 ### Business problem
 
@@ -125,9 +159,9 @@ flowchart TD
     K --> L[Human Approval Required]
 ```
 
-The diagram represents the intended integration architecture.
-Live platform connectivity has been verified separately from
-the offline end-to-end qualification demonstration.
+The diagram represents the earlier company-data integration architecture.
+Its qualification demonstration remains offline; the separate live contact
+webhook architecture is documented above.
 
 ### Implemented capabilities
 
@@ -162,7 +196,7 @@ Employee-size ranges are evaluated without inventing
 exact headcounts. Unknown buying signals and unverified
 industry classifications prevent a final score.
 
-### Live integration evidence
+### Earlier live integration evidence (December 11)
 
 | Integration | Verified capability |
 |---|---|
@@ -176,10 +210,10 @@ industry classifications prevent a final score.
 
 The HubSpot API credential is restricted to company-read access.
 
-Clay table-level access was restricted by workspace
-entitlements. Direct Clay REST authentication was not
-successfully established, so the prototype uses the
-authenticated CLI instead.
+At that earlier stage, Clay table-level access was restricted and
+REST authentication was unresolved. Live Clay REST authentication
+was subsequently verified on December 26; table-level access
+continues to depend on workspace entitlements.
 
 ### Offline demonstration
 
@@ -201,7 +235,7 @@ manual-review CRM preview.
 
 No live CRM records were modified.
 
-### Engineering evidence
+### Earlier integration test baseline (December 11)
 
 | Component | Passing tests |
 |---|---:|
@@ -543,12 +577,12 @@ A fictional 30-day CRM audit and rebuild proposal covering:
 | Backend development | FastAPI, Pydantic |
 | API engineering | REST, HTTP, JSON, webhooks |
 | API tooling | Postman, requests, Swagger, curl |
-| External integrations | HubSpot REST API, Clay CLI |
-| Authentication | OAuth, bearer tokens, macOS Keychain |
+| External integrations | HubSpot REST API, Clay REST/CLI, n8n, Cloudflare Tunnel |
+| Authentication | OAuth, bearer tokens, header authentication, macOS Keychain |
 | Data engineering foundations | CSV, JSON, validation, normalisation, deduplication |
 | Business logic | Configurable scoring, classification, evidence validation |
 | Testing | Pytest, unittest.mock, parameterisation, regression tests |
-| Reliability | Exception handling, timeouts, idempotency, atomic persistence |
+| Reliability | Exception handling, timeouts, idempotency, SQLite persistence, snapshot deduplication |
 | Security foundations | HMAC authentication, input validation, credential isolation |
 | Version control | Git, GitHub, feature branches, pull requests |
 | Continuous integration | GitHub Actions |
@@ -567,7 +601,10 @@ The portfolio includes unit tests, mocked external integration
 tests, validation tests, regression tests and component-level
 pipeline tests.
 
-### Python test inventory
+### Historical Python test inventory (December 11)
+
+This earlier inventory combined several repository suites. It is not
+additive with the latest December 27 learning-suite result of 502 tests.
 
 | Test suite | Passing tests |
 |---|---:|
@@ -625,11 +662,11 @@ The external integration regression tests mock API and CLI
 calls, allowing them to run without live credentials,
 macOS Keychain access or Clay search quota.
 
-The previous main-branch CI run passed all three jobs.
-Post-merge CI verification passed for the corrective integration changes.
+The PR #34 and post-merge main-branch CI runs completed successfully.
+The latest learning-suite run passed 502 tests locally.
 
 [CI workflow](./.github/workflows/python-tests.yml) |
-[Previously verified CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48641438226)
+[Latest verified post-merge CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/52125974524)
 
 Two previously observed non-blocking third-party dependency
 deprecation warnings remain in the onboarding test output.
@@ -654,6 +691,7 @@ pull requests, automated testing and documented reviews.
 | [PR #17](https://github.com/kartikeyj94-maker/builder-track-2027/pull/17) | Portfolio consolidation and learning documentation |
 | [PR #18](https://github.com/kartikeyj94-maker/builder-track-2027/pull/18) | HubSpot and Clay integration |
 | [PR #19](https://github.com/kartikeyj94-maker/builder-track-2027/pull/19) | Integration reliability and review remediation |
+| [PR #34](https://github.com/kartikeyj94-maker/builder-track-2027/pull/34) | Authenticated event-driven GTM review pipeline, SQLite persistence and snapshot deduplication |
 
 Automated Proofline reviews have informed multiple
 regression fixes, including threshold validation,
@@ -805,7 +843,8 @@ contribute to these three flagship projects.
 - Configuration-driven qualification logic.
 - External company intelligence retrieval.
 - FastAPI backend development.
-- Simulated CRM webhook processing.
+- Simulated CRM webhook processing and live authenticated Clay/n8n webhook intake.
+- SQLite review-queue persistence and snapshot-based duplicate protection.
 - Human-review routing and dry-run previews.
 - Automated testing and continuous integration.
 - Technical documentation and product requirements.
@@ -819,7 +858,7 @@ contribute to these three flagship projects.
 - Technically enforced human-approval workflows.
 - Model evaluation and observability.
 - Cost and latency monitoring.
-- Database-backed persistence.
+- Production-grade database persistence, migrations and review lifecycle management.
 - Docker and cloud deployment.
 - Retrieval and knowledge-grounded AI workflows.
 
@@ -864,14 +903,14 @@ Independent coding proficiency remains under development.
   data retrieved from external datasets.
 - HubSpot REST API and Clay CLI connectivity have been
   independently exercised through live requests.
-- Direct Clay REST authentication remains unresolved.
+- Clay REST authentication was verified on December 26.
 - Clay table access depends on workspace entitlements.
-- The integrated qualification demonstration runs offline.
+- The original company qualification demo runs offline; the live contact webhook routes missing company evidence to manual review.
 - Automatic matching of Clay companies to HubSpot records
   is not implemented.
 - Industry and buying-signal verification require additional
   evidence or manual input.
-- CRM previews cannot execute live updates.
+- CRM previews cannot execute live updates; the separate controlled contact writer permits only designated synthetic test records.
 - The onboarding webhook is simulated.
 - Current qualification and health-scoring systems use
   deterministic business logic, not trained ML models
