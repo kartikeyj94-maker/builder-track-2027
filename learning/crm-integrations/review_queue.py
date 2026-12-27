@@ -56,6 +56,13 @@ def enqueue_review(db_path, preview, qualification):
 
             created = cursor.rowcount == 1
 
+            if not created:
+                status = conn.execute("""
+                    SELECT status
+                    FROM review_queue
+                    WHERE queue_id = ?
+                """, (queue_id,)).fetchone()[0]
+
     return {
         "status": status,
         "queue_id": queue_id,
