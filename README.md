@@ -74,7 +74,7 @@ projects. PR #34 and its post-merge CI passed.
 
 | Project | Primary capability | Evidence |
 |---|---|---|
-| [GTM Intelligence & CRM Integration Engine](./learning/crm-integrations/) | Live event-driven intake, qualification safeguards and persistent review queue | [PR #34](https://github.com/kartikeyj94-maker/builder-track-2027/pull/34) |
+| [GTM Intelligence & CRM Integration Engine](./learning/crm-integrations/) | Live event-driven intake, qualification safeguards and persistent review queue | [PR #34](https://github.com/kartikeyj94-maker/builder-track-2027/pull/34) · [Video demo](https://youtu.be/d0H2qNCnqWk) |
 | [Customer Onboarding & Health Engine](./customer-onboarding-engine/) | Customer deployment and post-sales automation | 10 REST endpoints |
 | [CRM Intelligence Assistant](./learning/CRM_INTELLIGENCE_README.md) | CRM data quality and operational intelligence | 85 component tests |
 | [B2B ICP Scoring Engine](./icp-scoring-engine/) | Configurable lead qualification | 20 tests |
@@ -95,6 +95,8 @@ intelligence and CRM data with configurable qualification
 logic and human-reviewed CRM update previews.
 
 ### Latest milestone — Event-driven GTM review pipeline (December 27, 2026)
+
+[Watch the narrated GTM pipeline demo (2:38)](https://youtu.be/d0H2qNCnqWk) — Clay → n8n → FastAPI → SQLite, with qualification safeguards, duplicate prevention and zero CRM writes in this synthetic-data development demonstration.
 
 ```mermaid
 flowchart LR
