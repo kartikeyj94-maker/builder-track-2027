@@ -642,4 +642,3 @@ revenue aggregation are not implemented.
 
 The SQLite database is stored outside the repository.
 No access tokens, raw CRM records or database files are committed.
-
