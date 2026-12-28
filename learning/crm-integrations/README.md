@@ -589,3 +589,57 @@ python -m pytest learning -q
 ### Limitations
 
 This is a local, AI-assisted development prototype. Approval authorises a preview only—it does not execute a CRM write, send outreach or deploy a production service. The configured reviewer identity uses shared-secret authentication, not individual identity federation or enterprise RBAC. The SQLite audit trail is transactional, not an immutable external audit system. Full production security, replay protection, deployment and independent proficiency assessment remain separate work.
+
+---
+
+## Salesforce REST API and SQLite Integration
+
+A read-only Salesforce integration that extracts Accounts,
+Leads and Opportunities through authenticated REST APIs,
+normalises CRM records, persists them in SQLite and
+generates data-quality and pipeline-risk analytics.
+
+### Architecture
+
+Salesforce OAuth → REST API → Python → SQLite → CRM Analytics
+
+### Capabilities
+
+- OAuth authentication using Salesforce CLI
+- Secure access-token retrieval without hardcoded credentials
+- SOQL queries and bounded pagination
+- Salesforce field normalisation
+- Persistent SQLite storage
+- Duplicate prevention through upserts
+- Transactional database synchronisation
+- Reporting-date-driven overdue opportunity analysis
+- Missing-field and enrichment reporting
+
+### Development validation
+
+- 15 accounts, 24 leads and 32 opportunities retrieved
+- 71 records persisted across two consecutive synchronisations
+- 19 new automated tests
+- 50 passing focused regression tests
+
+### Running locally
+
+Requires Python, requests and an authenticated Salesforce CLI
+organisation with the alias builder-salesforce.
+
+```bash
+python learning/crm-integrations/salesforce_sync.py
+python learning/crm-integrations/salesforce_analytics.py --as-of 2026-12-28
+```
+
+### Scope and limitations
+
+Validated against a Salesforce Developer Edition organisation.
+Queries are limited to 100 records per object.
+The integration is read-only and designed for a single organisation.
+Deletion reconciliation, historical snapshots and currency-aware
+revenue aggregation are not implemented.
+
+The SQLite database is stored outside the repository.
+No access tokens, raw CRM records or database files are committed.
+
