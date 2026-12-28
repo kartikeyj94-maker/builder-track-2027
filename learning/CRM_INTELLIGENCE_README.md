@@ -213,3 +213,34 @@ These experiments are separate from the standalone CLI toolkit. Subsequent [CRM 
 - Expand evaluation, monitoring and deployment capabilities.
 
 See the [CRM Summary API design](crm-summary-api-design.md).
+
+
+## Project 1 v0.2 — Salesforce and SQLite Integration
+
+December 28, 2026
+
+### Implemented
+
+- Authenticated Salesforce REST API extraction.
+- SOQL queries for Accounts, Leads and Opportunities.
+- Persistent SQLite storage and field normalisation.
+- Upsert-based duplicate prevention and transactional synchronisation.
+- Deterministic pipeline-risk and data-quality analytics.
+- Reporting-date-controlled overdue opportunity detection.
+
+### Validation
+
+- 71 Salesforce Developer Edition records synchronised.
+- Record counts unchanged across consecutive synchronisations.
+- 19 new Salesforce integration and analytics tests.
+- 50 passing focused regression tests.
+- PR #38 merged after successful CI checks.
+
+### Limitations
+
+Read-only, single-org development prototype.
+No production deployment, automated Salesforce writes,
+historical snapshots, deletion reconciliation or
+currency-aware revenue aggregation.
+
+Integration documentation: [Salesforce and CRM Integrations](./crm-integrations/README.md)
