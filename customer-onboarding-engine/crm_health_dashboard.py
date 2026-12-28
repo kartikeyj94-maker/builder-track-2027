@@ -70,6 +70,36 @@ def calculate_kpis(leads, required_fields):
     }
 
 
+
+def calculate_pipeline_risk(deals, as_of_date):
+    from datetime import date, datetime
+
+    if not isinstance(as_of_date, date) or isinstance(as_of_date, datetime):
+        raise ValueError("as_of_date must be a date")
+
+    metrics = {
+        "open_deals": 0,
+        "overdue_deals": 0,
+        "missing_close_dates": 0,
+    }
+
+    for deal in deals:
+        if deal.get("stage") not in ("Proposal", "Negotiation"):
+            continue
+
+        metrics["open_deals"] += 1
+        close_date = deal.get("close_date")
+
+        if close_date is None or close_date == "":
+            metrics["missing_close_dates"] += 1
+            continue
+
+        if date.fromisoformat(close_date) < as_of_date:
+            metrics["overdue_deals"] += 1
+
+    return metrics
+
+
 def generate_report(leads, kpis, required_fields):
     print("\nCRM HEALTH DASHBOARD")
     print("=" * 45)

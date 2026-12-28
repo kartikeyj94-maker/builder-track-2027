@@ -141,3 +141,55 @@ def test_main_explicit_path_takes_priority(tmp_path, monkeypatch):
 
     assert kpis["total_sqls"] == 1
     assert kpis["ownership_coverage"] == 0
+
+from datetime import date
+from crm_health_dashboard import calculate_pipeline_risk
+
+
+def test_pipeline_risk_overdue():
+    deals = [
+        {"stage": "Proposal", "close_date": "2026-12-20"}
+    ]
+
+    result = calculate_pipeline_risk(deals, date(2026, 12, 28))
+
+    assert result["open_deals"] == 1
+    assert result["overdue_deals"] == 1
+
+
+def test_pipeline_risk_exact_date():
+    deals = [
+        {"stage": "Proposal", "close_date": "2026-12-28"}
+    ]
+
+    result = calculate_pipeline_risk(deals, date(2026, 12, 28))
+
+    assert result["overdue_deals"] == 0
+
+
+def test_pipeline_risk_closed_deals():
+    deals = [
+        {"stage": "Closed Won", "close_date": "2026-12-20"},
+        {"stage": "Closed Lost", "close_date": "2026-12-20"},
+    ]
+
+    result = calculate_pipeline_risk(deals, date(2026, 12, 28))
+
+    assert result["open_deals"] == 0
+    assert result["overdue_deals"] == 0
+
+
+def test_pipeline_risk_missing_date():
+    deals = [
+        {"stage": "Negotiation", "close_date": None}
+    ]
+
+    result = calculate_pipeline_risk(deals, date(2026, 12, 28))
+
+    assert result["missing_close_dates"] == 1
+    assert result["overdue_deals"] == 0
+
+
+def test_pipeline_risk_invalid_reporting_date():
+    with pytest.raises(ValueError):
+        calculate_pipeline_risk([], "2026-12-28")
