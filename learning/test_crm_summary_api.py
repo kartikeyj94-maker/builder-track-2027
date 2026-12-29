@@ -107,3 +107,32 @@ def test_openapi_documentation():
 
     assert response.status_code == 200
     assert "/crm/summary" in response.json()["paths"]
+
+def test_reversed_threshold_error_message():
+    response = client.get(
+        "/crm/summary",
+        params={
+            "priority_threshold": 50,
+            "review_threshold": 80,
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "Review threshold must be below priority threshold"
+    )
+
+
+def test_unavailable_source_hides_internal_path(
+    tmp_path, monkeypatch
+):
+    missing = tmp_path / "private-data.csv"
+    monkeypatch.setattr(crm_summary_api, "DATA_PATH", missing)
+
+    response = client.get("/crm/summary")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "CRM data source unavailable or invalid"
+    )
+    assert str(missing) not in response.text
