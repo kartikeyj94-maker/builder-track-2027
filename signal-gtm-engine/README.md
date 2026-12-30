@@ -51,3 +51,23 @@ node scoring_logic.test.js
 ## Limitations
 
 No live campaign, CRM integration, or conversion outcomes are claimed. Verify sources and contact identities before outreach. Public repositories alone do not establish internal GitHub workflows. The prototype's conditional execution did not skip every unqualified row; one row had missing inputs. A future version should gate execution and prioritise AWS and dedicated infrastructure ownership. Scores are relevance hypotheses, not buying intent.
+
+## December 2026 — Signal-Led Outbound Campaign Lab
+
+Extended the original prototype with ICP qualification,
+signal freshness, simulated waterfall enrichment,
+duplicate and DNC suppression, evidence-grounded drafts,
+and human approval routing.
+
+Five synthetic prospects produced:
+
+- 1 ready for outbound.
+- 1 pending approval.
+- 1 duplicate suppressed.
+- 1 DNC suppressed.
+- 1 stale-signal nurture.
+
+Two synthetic drafts were generated. No live emails were sent
+or paid enrichment calls executed in this lab.
+
+[Full campaign case study](../learning/CLAY_SIGNAL_LED_CASE_STUDY.md)

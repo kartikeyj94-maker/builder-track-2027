@@ -1,90 +1,70 @@
+# CRM Intelligence Assistant | Project 1 v1.0
 
-# CRM Intelligence Assistant
+**RevOps Automation Engine · Builder Track 2027**
 
-A Python-based RevOps toolkit for improving CRM data quality,
-lead qualification and operational visibility.
+[![CI](https://github.com/kartikeyj94-maker/builder-track-2027/actions/workflows/python-tests.yml/badge.svg?branch=main)](https://github.com/kartikeyj94-maker/builder-track-2027/actions/workflows/python-tests.yml)
 
-Part of the Builder Track 2027 RevOps Automation Engine.
+**Release candidate verified: December 30, 2026 (IST).** Portfolio-ready development prototype, not a production CRM platform. The project release and the individual FastAPI application's version are separate.
 
-## Business problem
+## Commercial problem
 
-Revenue teams frequently operate with incomplete CRM records,
-duplicate companies, inconsistent qualification criteria and
-unclear follow-up ownership.
+Revenue teams cannot reliably qualify leads, measure pipeline risk or automate CRM updates when their data contains duplicates, invalid scores, missing ownership, overdue follow-ups and conflicting enrichment. Automating an inaccurate process can make dangerous mistakes happen faster.
 
-This prototype demonstrates how reusable software components
-can identify and address these operational problems.
+This project translates those problems into reusable, deterministic software components that validate data, preserve existing information, expose explainable results and support human review.
 
-## Implemented capabilities
+## What's included in v1.0
 
 | Capability | Implementation |
 |---|---|
-| CSV validation | Required columns and score validation |
-| Lead deduplication | First, highest-score and last-record strategies |
-| Lead classification | Configurable qualification thresholds |
-| Domain normalisation | Standardised company domains |
-| CRM health | Ownership, follow-up and data completeness KPIs |
-| Corrective actions | Missing ownership, email and follow-up identification |
-| API foundations | HTTP requests, JSON parsing and error handling |
+| CRM data quality | CSV schema and score validation; missing company names; Unicode-aware deduplication; configurable first, highest-score or last-record selection |
+| Lead qualification | Configurable priority and manual-review thresholds; invalid configuration rejected before processing |
+| Domain normalisation | Normalised domain values and malformed-input handling |
+| CRM health | Ownership coverage, follow-up coverage, required-field completeness and recommendations from a separate sample dataset |
+| Summary API | Read-only FastAPI `GET /crm/summary`, Pydantic response schema, OpenAPI and safe error responses |
+| Salesforce | Authenticated read-only REST/SOQL extraction to SQLite; normalisation and transactional upserts |
+| SQL analytics | Open pipeline, overdue opportunities and revenue concentration using CTEs, CASE and a fixed reporting date |
+| HubSpot | Separate least-privilege contact GET using a synthetic test contact |
+| Contact-update safeguards | Dry-run PATCH preview; protected fields, conflicts, exact approval and mock endpoint read-back |
+
+These components are separately testable. The CSV/API and CRM health demonstrations use separate sample datasets. Salesforce extraction is a development-org integration; mock updates do not execute live CRM writes.
 
 ## Architecture
 
-The repository contains separate, reusable components:
+```mermaid
+flowchart LR
+    A[Lead CSV] --> B[Validate and deduplicate]
+    B --> C[Configure and classify]
+    C --> D[Clean export]
+    C --> E[Read-only CRM Summary API]
+    F[Separate CRM sample CSV] --> G[Health KPI and action report]
+    H[Salesforce Developer Edition] --> I[Read-only REST and SOQL]
+    I --> J[SQLite normalisation and upsert]
+    J --> K[Pipeline analytics]
+    L[Existing and incoming contact fields] --> M[Dry-run update preview]
+    M --> N[Human approval and exact payload check]
+    N --> O[Mock PATCH and read-back]
+```
 
-- `csv_lead_reader.py`: validation, deduplication and classification.
-- `domain_normalizer.py`: domain normalisation utility.
-- `api-fundamentals/`: HTTP requests and API error handling.
-- `../customer-onboarding-engine/crm_health_dashboard.py`:
-  CSV loading, KPI calculations and reporting.
+This diagram shows separately demonstrated paths, not one continuous production pipeline.
 
-These components are independently testable. They are not yet
-connected into a single automated production pipeline.
+## Quickstart — reproduce the v1.0 demonstration
 
-## Lead qualification rules
-
-Default configurable thresholds:
-
-| Score | Classification |
-|---|---|
-| 80–100 | Priority |
-| 50–79 | Manual review |
-| 0–49 | Disqualified |
-
-Invalid scores and invalid threshold configurations are rejected.
-
-## Verified sample results
-
-### Lead validation
-
-- Input records: 7
-- Validated unique leads: 4
-- Priority leads: 3
-- Manual review: 1
-- Invalid scores: 1
-- Duplicate records: 1
-- Missing company names: 1
-
-### CRM health dashboard
-
-- Sample CRM records: 5
-- Ownership coverage: 60%
-- Follow-up coverage: 60%
-- Data completeness: 40%
-
-These are synthetic demonstration results, not customer outcomes.
-
-## Reproducible quickstart
-
-Requirements: Python 3.13. The two demonstration modules below use only the Python standard library. No API key, CRM account, or network request is needed after cloning.
+Requirements: Python 3.13 and Git. The local demo uses bundled synthetic CSV data, runs without live CRM tokens and does not require paid API or enrichment credits. Dependency installation requires connectivity.
 
 From the repository root:
 
 ```bash
 git clone https://github.com/kartikeyj94-maker/builder-track-2027.git
 cd builder-track-2027
-python3 -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
+python -m pip install -r customer-onboarding-engine/requirements.txt
+python -m pip install -r learning/api-fundamentals/requirements.txt
+```
 
+Run the combined demonstration:
+
+```bash
 python - <<'PY'
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -92,155 +72,207 @@ import sys
 
 root = Path.cwd()
 sys.path.insert(0, str(root / "learning"))
-import csv_lead_reader
-
 sys.path.insert(0, str(root / "customer-onboarding-engine"))
+
+import csv_lead_reader
 import crm_health_dashboard
+from crm_summary_api import app
+from fastapi.testclient import TestClient
 
 with TemporaryDirectory() as tmp:
-    print("=== LEAD VALIDATION ENGINE ===")
+    print("=== CRM LEAD VALIDATION ===")
     csv_lead_reader.main(
         root / "learning/leads.csv",
-        Path(tmp) / "clean_leads.csv"
+        Path(tmp) / "clean_leads.csv",
     )
-    print("\n=== CRM HEALTH REPORT ===")
+    print("\n=== CRM HEALTH DASHBOARD ===")
     crm_health_dashboard.main(
         root / "customer-onboarding-engine/crm_leads.csv"
     )
+
+print("\n=== CRM SUMMARY API ===")
+client = TestClient(app)
+response = client.get("/crm/summary")
+print("Valid request:", response.status_code)
+print(response.json())
+assert response.status_code == 200
+
+response = client.get(
+    "/crm/summary",
+    params={"priority_threshold": 50, "review_threshold": 80},
+)
+print("Invalid thresholds:", response.status_code)
+assert response.status_code == 422
+print("Release demonstration passed.")
 PY
 ```
 
-The demonstration explicitly selects the bundled sample CSVs and exports the cleaned leads into a temporary directory, avoiding changes to tracked files. The temporary output is removed automatically when the script ends.
+The cleaned CSV is exported into a temporary directory, which is automatically removed. The input fixtures and tracked files remain unchanged.
 
-### Reproduced output — December 27, 2026
+### Verified demonstration output — December 30, 2026
 
-The following results were reproduced locally from the bundled demonstration data:
+| Lead qualification dataset | Observed value |
+|---|---:|
+| Input records | 7 |
+| Validated unique leads | 4 |
+| Priority | 3 |
+| Manual review | 1 |
+| Disqualified | 0 |
+| Invalid scores | 1 |
+| Duplicate records | 1 |
+| Missing company names | 1 |
+| Overall qualification rate | 42.9% |
+| Clean-lead qualification rate | 75.0% |
 
-```text
-=== LEAD VALIDATION ENGINE ===
-Total priority leads: 3
-Total leads checked: 7
-Invalid scores: 1
-Missing company names: 1
-Duplicate records: 1
-Validated unique leads: 4
-Overall qualification rate: 42.9%
-Clean-lead qualification rate: 75.0%
+| Separate CRM health dataset | Observed value |
+|---|---:|
+| Sample records | 5 |
+| Assigned SQLs | 3 |
+| Ownership coverage | 60% |
+| SQLs with follow-ups | 3 |
+| Follow-up coverage | 60% |
+| Complete records | 2 |
+| Required-field completeness | 40% |
 
-=== CRM HEALTH REPORT ===
-Total SQLs: 5
-Assigned SQLs: 3
-Ownership coverage: 60.0%
-SQLs with follow-ups: 3
-Follow-up coverage: 60.0%
-Complete records: 2
-Data completeness: 40.0%
-```
+Examples of recommendations include assigning an owner, scheduling a follow-up and collecting a missing email address. The rates represent sample-data behaviour, not a measured revenue or customer improvement.
 
-The dashboard also identifies specific synthetic records needing owner assignment, follow-up scheduling or missing-email remediation. The qualification rates illustrate why revenue teams should measure lead quality after cleaning, while the dashboard makes incomplete CRM processes visible. These are demonstration metrics, not measured customer or revenue outcomes.
+![Earlier reproduced CRM health CLI output on synthetic records](docs/evidence/crm-health-dashboard.webp)
 
-### Execution evidence
+## API contract and failure handling
 
-![CRM health dashboard — locally reproduced on December 27, 2026 using synthetic sample records](docs/evidence/crm-health-dashboard.webp)
-
-## Automated testing
-
-From the repository root, install the test dependencies and execute:
+Start the local API:
 
 ```bash
-python -m pip install pytest
-python -m pip install -r customer-onboarding-engine/requirements.txt
-python -m pip install -r learning/api-fundamentals/requirements.txt
-python -m pytest learning/test_csv_lead_reader.py \
-  learning/test_domain_normalizer.py \
-  customer-onboarding-engine/test_crm_health_dashboard.py \
-  learning/api-fundamentals/test_first_api_call.py -q
+python -m uvicorn crm_summary_api:app --app-dir learning --port 8001
 ```
 
-Verified on December 10, 2026:
+Interactive documentation: [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs).
 
-| Test suite | Passing tests |
+In a second terminal:
+
+```bash
+curl http://127.0.0.1:8001/crm/summary
+curl 'http://127.0.0.1:8001/crm/summary?priority_threshold=90&review_threshold=60'
+curl -i 'http://127.0.0.1:8001/crm/summary?priority_threshold=50&review_threshold=80'
+```
+
+Default response:
+
+```json
+{
+  "total_records": 7,
+  "unique_leads": 4,
+  "priority": 3,
+  "manual_review": 1,
+  "disqualified": 0,
+  "invalid_scores": 1,
+  "duplicates": 1,
+  "missing_company_names": 1
+}
+```
+
+| Response | Meaning |
+|---|---|
+| 200 | Valid request and readable data; summary matches current threshold configuration |
+| 422 | Thresholds outside the allowed bounds, wrong query types or review threshold not below priority |
+| 503 | Missing, unreadable or invalid data source; generic client-facing error |
+
+The API has a nonnegative integer response contract and explicit cross-threshold validation. Tests cover empty input, invalid schema, missing files, invalid thresholds and OpenAPI. The December 30 demonstration reproduced HTTP 200 and 422; the 503 path is covered by tests.
+
+## Configuration and qualification
+
+| Default score band | Decision |
+|---|---|
+| 80–100 | Priority |
+| 50–79 | Manual review |
+| 0–49 | Disqualified |
+
+The Python classification utility supports finite numeric thresholds within 0–100 with review strictly below priority; the FastAPI query interface accepts integers in those bounds. Invalid configuration is rejected even for empty datasets. This is distinct from the original ICP scorer's High/Medium/Low classifications.
+
+Thresholds are commercial policy, not universal truths. A senior enterprise sales team may choose tighter thresholds than a startup testing a new market. Configuration should remain validated, reviewable and eventually auditable; business outcomes should determine whether changes help.
+
+## Salesforce and SQL integration
+
+The December 28 development milestone exercised Salesforce OAuth via CLI, read-only REST/SOQL for Accounts, Leads and Opportunities and SQLite normalisation with transactional upserts.
+
+- 71 Salesforce Developer Edition records persisted.
+- Record counts stayed unchanged across two consecutive synchronisations.
+- 19 new integration/analytics tests and 50 focused regression tests at that checkpoint.
+- [PR #38](https://github.com/kartikeyj94-maker/builder-track-2027/pull/38) merged; later [PR #39](https://github.com/kartikeyj94-maker/builder-track-2027/pull/39) documented the v0.2 milestone.
+
+For a credential-free SQL exercise using the bundled schema:
+
+```bash
+sqlite3 -bail -header -column :memory: \
+  ".read learning/crm_sql_schema.sql" \
+  ".read learning/advanced_crm_analytics.sql"
+```
+
+Observed concentration example using fictional opportunity data:
+
+| Account | Open pipeline | Share | Concentration risk |
+|---|---:|---:|---|
+| Delta Finance | 85,000 | 65.38% | High |
+| Gamma Cloud | 30,000 | 23.08% | Low |
+| Alpha SaaS | 15,000 | 11.54% | Low |
+
+Total pipeline: 130,000 in unspecified sample currency units. The example considers Proposal/Negotiation stages only and labels risk using synthetic thresholds. The January 20, 2027 reporting date is a fixed scenario, not the current date.
+
+[Salesforce development setup and limitations](crm-integrations/README.md#salesforce-rest-api-and-sqlite-integration).
+
+## Safe contact updates
+
+A synthetic record may contain a valid existing company, a missing job title and an incoming conflicting email. The preview preserves existing data, adds the missing permitted property to the payload and flags the changed email. Approval blocks unresolved conflicts, requires explicit Boolean consent and checks exact record ID and payload.
+
+```bash
+python learning/crm-integrations/contact_update_preview.py
+python -m pytest learning/crm-integrations/test_contact_update_preview.py -q
+```
+
+December 30 remediation: equivalent email values differing only by case or surrounding whitespace no longer falsely block otherwise safe updates, matching this prototype's existing email-normalisation policy. Email remains excluded from the writable fields. A different email is still blocked. The duplicate approval function was removed.
+
+This is mock execution only; live production approvals, atomic stale-state protection, persistence and audit require further work.
+
+## Test and CI evidence
+
+```bash
+python -m pytest learning/ -q
+python -m pytest icp-scoring-engine/ -q
+```
+
+| Baseline | Passing tests |
 |---|---:|
-| CSV validation and classification | 37 |
-| Domain normalisation | 33 |
-| CRM health dashboard | 11 |
-| API client | 4 |
-| Total | 85 |
+| Learning regression suite, December 30 | 605 |
+| Original ICP engine, separate December 30 execution | 20 |
+| Safe contact-update focused suite, included in learning | 16 |
+| Earlier four-suite Project 1 component run, December 27 | 92 |
 
-Across the wider repository, 316 Python tests passed,
-alongside the JavaScript scoring assertions at that earlier checkpoint.
+Do not add overlapping counts. Two existing dependency deprecation warnings were observed in the learning suite. The [latest verified post-merge CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/52783875882) succeeded on December 30. The GitHub workflow runs selected Python suites, onboarding tests and JavaScript assertions.
 
-On December 27, 2026, the same four-suite command above was run again locally: **92 passed in 0.14 seconds**. This supersedes the historical total of 85 for this regression check; individual suite counts were not measured separately in the new run.
+| Evidence | Pull request |
+|---|---|
+| CSV validation, deduplication, configurable classification and regression correction | [#12](https://github.com/kartikeyj94-maker/builder-track-2027/pull/12), [#13](https://github.com/kartikeyj94-maker/builder-track-2027/pull/13), [#14](https://github.com/kartikeyj94-maker/builder-track-2027/pull/14), [#15](https://github.com/kartikeyj94-maker/builder-track-2027/pull/15) |
+| Domain normalisation and modular dashboard | [#16](https://github.com/kartikeyj94-maker/builder-track-2027/pull/16) |
+| Salesforce and SQLite | [#38](https://github.com/kartikeyj94-maker/builder-track-2027/pull/38), [#39](https://github.com/kartikeyj94-maker/builder-track-2027/pull/39) |
+| Summary API, contact reader, mock approvals, SQL | [#40](https://github.com/kartikeyj94-maker/builder-track-2027/pull/40), [#41](https://github.com/kartikeyj94-maker/builder-track-2027/pull/41), [#42](https://github.com/kartikeyj94-maker/builder-track-2027/pull/42), [#43](https://github.com/kartikeyj94-maker/builder-track-2027/pull/43) |
+| Discovery design and independent configuration reassessment | [#44](https://github.com/kartikeyj94-maker/builder-track-2027/pull/44) |
+| Email comparison and duplicate-function remediation | [#45](https://github.com/kartikeyj94-maker/builder-track-2027/pull/45) |
 
-## Complementary GTM experiments
+## Roadmap and trade-offs
 
-Separate experiments explore:
+1. **Deterministic data hygiene:** deploy validated, customer-specific qualification policies and establish baseline completeness, error rates and rule ownership.
+2. **Controlled updates:** stage evidence-backed suggestions; revalidate approved record state; develop durable approval/audit lifecycle and stronger concurrency safeguards.
+3. **Applied AI:** introduce schema-constrained LLM extraction and qualification only once input validation and evidence requirements are clear.
+4. **Operational maturity:** evaluate accuracy, failures, cost and latency; add monitoring, authentication/authorisation controls, database migrations and deployment safeguards.
 
-- Clay-based account research and signal qualification.
-- Conditional decision-maker discovery.
-- HubSpot prospect qualification and human-review workflows.
-- A synthetic 30-day CRM audit and rebuild proposal.
+The prioritisation decision is informed by two reported professional discussions about CRM completeness and trust in automated updates. This is preliminary problem evidence, not validated willingness to pay. See the [CRM governance design](crm-process-redesign.md) and [Clay campaign case study](CLAY_SIGNAL_LED_CASE_STUDY.md) for related experiments.
 
-See the [HubSpot case study](hubspot-ai/30-day-crm-audit-rebuild.md).
+## Limitations and integrity
 
-These experiments are separate from the standalone CLI toolkit. Subsequent [CRM integration work](crm-integrations/README.md) includes authenticated API integrations and an event-driven dry-run review pipeline; see [PR #34](https://github.com/kartikeyj94-maker/builder-track-2027/pull/34).
+- Deterministic classification and health checks, not trained models or a complete autonomous AI agent.
+- Sample demonstration statistics are not customer results. Salesforce was tested in a single development org; no production deployment, deletion reconciliation, historical snapshots or currency-aware aggregation.
+- No automated production contact update or outbound send. Controlled read-only integration and simulated approval paths have distinct scopes.
+- Domain normalisation does not establish DNS validity or ownership.
+- Development is AI-assisted and mentor-guided, with separate independently assessed learning exercises. Test evidence establishes observed software behaviour, not universal correctness.
 
-## Engineering evidence
-
-- [PR #12 — CSV validation and API foundations](https://github.com/kartikeyj94-maker/builder-track-2027/pull/12)
-- [PR #13 — CRM deduplication](https://github.com/kartikeyj94-maker/builder-track-2027/pull/13)
-- [PR #14 — Configurable classification](https://github.com/kartikeyj94-maker/builder-track-2027/pull/14)
-- [PR #15 — Threshold validation correction](https://github.com/kartikeyj94-maker/builder-track-2027/pull/15)
-- [PR #16 — Domain normalisation and dashboard refactoring](https://github.com/kartikeyj94-maker/builder-track-2027/pull/16)
-- [Successful CI run](https://github.com/kartikeyj94-maker/builder-track-2027/actions/runs/48435033404)
-
-## Current limitations
-
-- Python demonstrations use synthetic CRM data.
-- Classification is deterministic, not LLM-powered.
-- This standalone demonstration does not call a live CRM API or run as a production deployment. Separate integration experiments are documented above.
-- Domain normalisation does not verify DNS or domain ownership.
-- The dashboard is command-line based.
-- Development is mentor-guided and AI-assisted.
-- Independent coding proficiency remains under assessment.
-
-## Roadmap
-
-- Implement the planned read-only CRM summary API.
-- Introduce structured API response validation.
-- Extend the separate CRM integration and workflow automation experiments.
-- Introduce LLM-powered qualification with human review.
-- Expand evaluation, monitoring and deployment capabilities.
-
-See the [CRM Summary API design](crm-summary-api-design.md).
-
-
-## Project 1 v0.2 — Salesforce and SQLite Integration
-
-December 28, 2026
-
-### Implemented
-
-- Authenticated Salesforce REST API extraction.
-- SOQL queries for Accounts, Leads and Opportunities.
-- Persistent SQLite storage and field normalisation.
-- Upsert-based duplicate prevention and transactional synchronisation.
-- Deterministic pipeline-risk and data-quality analytics.
-- Reporting-date-controlled overdue opportunity detection.
-
-### Validation
-
-- 71 Salesforce Developer Edition records synchronised.
-- Record counts unchanged across consecutive synchronisations.
-- 19 new Salesforce integration and analytics tests.
-- 50 passing focused regression tests.
-- PR #38 merged after successful CI checks.
-
-### Limitations
-
-Read-only, single-org development prototype.
-No production deployment, automated Salesforce writes,
-historical snapshots, deletion reconciliation or
-currency-aware revenue aggregation.
-
-Integration documentation: [Salesforce and CRM Integrations](./crm-integrations/README.md)
+[Back to the Builder Track portfolio](../README.md)
