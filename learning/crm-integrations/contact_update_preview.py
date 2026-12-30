@@ -24,6 +24,10 @@ def build_contact_update_preview(existing, incoming):
 
         current = existing.get(field)
 
+        if field == "email" and isinstance(current, str):
+            if current.strip().lower() == value.lower():
+                continue
+
         if current == value:
             continue
 
@@ -49,36 +53,6 @@ def build_contact_update_preview(existing, incoming):
         "crm_write_allowed": False,
         "executed": False,
     }
-
-def approve_mock_patch(
-    existing,
-    incoming,
-    record_id,
-    approved_record_id,
-    approved_payload,
-    human_approved=False,
-):
-    preview = build_contact_update_preview(existing, incoming)
-
-    if human_approved is not True:
-        raise ValueError("Human approval required")
-
-    if not isinstance(record_id, str) or not record_id.strip():
-        raise ValueError("Invalid record ID")
-
-    if record_id != approved_record_id:
-        raise ValueError("Approved record ID does not match")
-
-    if preview["blocked_fields"]:
-        raise ValueError("Resolve conflicting fields before approval")
-
-    if preview["payload"] is None:
-        raise ValueError("No safe updates available")
-
-    if preview["payload"] != approved_payload:
-        raise ValueError("Approved payload does not match")
-
-    return preview["payload"]
 
 def approve_mock_patch(
     existing,

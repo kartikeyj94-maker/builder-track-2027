@@ -163,3 +163,29 @@ def test_mock_patch_contact(existing, safe_incoming):
     assert stored["company"] == "Merivanta Systems"
     assert stored["email"] == "ananya@example.com"
 
+@pytest.mark.parametrize("stored_email", [
+    "Ananya@Example.com",
+    " ANANYA@EXAMPLE.COM ",
+])
+def test_equivalent_email_does_not_block_update(
+    existing, safe_incoming, stored_email
+):
+    existing["email"] = stored_email
+    incoming = {
+        **safe_incoming,
+        "email": "ananya@example.com",
+    }
+
+    preview = build_contact_update_preview(existing, incoming)
+
+    assert preview["blocked_fields"] == []
+    assert preview["payload"] == SAFE_PAYLOAD
+    assert "email" not in preview["payload"]["properties"]
+
+    result = approve_mock_patch(
+        existing, incoming, RECORD_ID,
+        RECORD_ID, SAFE_PAYLOAD,
+        human_approved=True,
+    )
+
+    assert result == SAFE_PAYLOAD
