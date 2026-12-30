@@ -190,8 +190,6 @@ The latest five-prospect lab combined ICP fit, signal freshness, verified-primar
 
 [Signal-Led Outbound Campaign Case Study](./learning/CLAY_SIGNAL_LED_CASE_STUDY.md)
 
-[Signal-Led Campaign Case Study](./learning/CLAY_SIGNAL_LED_CASE_STUDY.md)
-
 **What's next for P2:** LLM-assisted qualification, schema-constrained outputs, tool calling, labelled evaluation datasets, retrieval, model/fallback selection and measurable accuracy, cost and latency. Current live integration and qualification foundations use deterministic logic; a production autonomous LLM agent is not claimed.
 
 ---
