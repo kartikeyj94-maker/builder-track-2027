@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 
 from unittest.mock import patch, Mock
 
@@ -116,7 +117,7 @@ def test_retry_after_timeout(mock_fetch):
     mock_sleep = Mock()
 
     result = fetch_company_with_retry(
-        "123", "fake-test-token", sleep=mock_sleep
+        "123", "fake-test-token", jitter=lambda: 0, sleep=mock_sleep
     )
 
     assert result == {"id": "123"}
@@ -132,7 +133,7 @@ def test_retry_exhausted(mock_fetch):
         fetch_company_with_retry(
             "123", "fake-test-token",
             max_attempts=3,
-            sleep=mock_sleep,
+            jitter=lambda: 0, sleep=mock_sleep,
         )
 
     assert mock_fetch.call_count == 3
@@ -170,7 +171,7 @@ def test_retry_server_error_recovery(mock_fetch):
     mock_sleep = Mock()
 
     result = fetch_company_with_retry(
-        "123", "fake-test-token", sleep=mock_sleep
+        "123", "fake-test-token", jitter=lambda: 0, sleep=mock_sleep
     )
 
     assert result == {"id": "123"}
@@ -182,19 +183,21 @@ def test_retry_server_error_recovery(mock_fetch):
 def test_retry_rate_limit(mock_fetch):
     response = requests.Response()
     response.status_code = 429
+    response.headers["Retry-After"] = "5"
 
-    mock_fetch.side_effect = requests.exceptions.HTTPError(
-        response=response
-    )
+    mock_fetch.side_effect = [
+        requests.exceptions.HTTPError(response=response),
+        {"id": "123"},
+    ]
     mock_sleep = Mock()
 
-    with pytest.raises(requests.exceptions.HTTPError):
-        fetch_company_with_retry(
-            "123", "fake-test-token", sleep=mock_sleep
-        )
+    result = fetch_company_with_retry(
+        "123", "fake-test-token", sleep=mock_sleep
+    )
 
-    mock_fetch.assert_called_once_with("123", "fake-test-token")
-    mock_sleep.assert_not_called()
+    assert result == {"id": "123"}
+    assert mock_fetch.call_count == 2
+    mock_sleep.assert_called_once_with(5)
 
 
 @pytest.mark.parametrize("status", [400, 404, 422])
@@ -231,3 +234,178 @@ def test_retry_invalid_max_attempts(mock_fetch, attempts):
 
     mock_fetch.assert_not_called()
     mock_sleep.assert_not_called()
+
+
+
+def make_http_error(status_code, retry_after=None):
+    response = requests.Response()
+    response.status_code = status_code
+    if retry_after is not None:
+        response.headers["Retry-After"] = retry_after
+    return requests.exceptions.HTTPError(response=response)
+
+
+@patch("hubspot_client.fetch_company")
+def test_retry_server_error_honours_retry_after(mock_fetch):
+    mock_fetch.side_effect = [
+        make_http_error(503, "10"),
+        {"id": "123"},
+    ]
+    mock_sleep = Mock()
+
+    result = fetch_company_with_retry(
+        "123", "fake-test-token", sleep=mock_sleep
+    )
+
+    assert result == {"id": "123"}
+    assert mock_fetch.call_count == 2
+    mock_sleep.assert_called_once_with(10)
+
+
+@patch("hubspot_client.fetch_company")
+def test_retry_malformed_retry_after_uses_backoff(mock_fetch):
+    mock_fetch.side_effect = [
+        make_http_error(429, "invalid"),
+        {"id": "123"},
+    ]
+    mock_sleep = Mock()
+
+    result = fetch_company_with_retry(
+        "123",
+        "fake-test-token",
+        sleep=mock_sleep,
+        jitter=lambda: 0,
+    )
+
+    assert result == {"id": "123"}
+    assert mock_fetch.call_count == 2
+    mock_sleep.assert_called_once_with(1)
+
+
+@patch("hubspot_client.fetch_company")
+def test_retry_after_too_long_raises_without_sleeping(mock_fetch):
+    mock_fetch.side_effect = make_http_error(429, "3600")
+    mock_sleep = Mock()
+
+    with pytest.raises(requests.exceptions.HTTPError):
+        fetch_company_with_retry(
+            "123", "fake-test-token", sleep=mock_sleep
+        )
+
+    mock_fetch.assert_called_once_with("123", "fake-test-token")
+    mock_sleep.assert_not_called()
+
+
+@patch("hubspot_client.fetch_company")
+def test_retry_timeout_adds_jitter(mock_fetch):
+    mock_fetch.side_effect = [
+        requests.exceptions.Timeout("Timeout"),
+        {"id": "123"},
+    ]
+    mock_sleep = Mock()
+
+    result = fetch_company_with_retry(
+        "123",
+        "fake-test-token",
+        sleep=mock_sleep,
+        jitter=lambda: 0.25,
+    )
+
+    assert result == {"id": "123"}
+    assert mock_fetch.call_count == 2
+    mock_sleep.assert_called_once_with(1.25)
+
+
+
+@pytest.mark.parametrize("header, expected", [
+    ("Thu, 31 Dec 2026 12:00:05 GMT", 5),
+    ("Thu, 31 Dec 2026 11:59:59 GMT", 0),
+    ("not-a-date", 1),
+])
+@patch("hubspot_client.fetch_company")
+def test_retry_http_date(mock_fetch, header, expected):
+    mock_fetch.side_effect = [
+        make_http_error(429, header),
+        {"id": "123"},
+    ]
+    mock_sleep = Mock()
+
+    result = fetch_company_with_retry(
+        "123",
+        "fake-test-token",
+        sleep=mock_sleep,
+        jitter=lambda: 0,
+        now=lambda: datetime(
+            2026, 12, 31, 12, 0, 0,
+            tzinfo=timezone.utc
+        ),
+    )
+
+    assert result == {"id": "123"}
+    assert mock_fetch.call_count == 2
+    mock_sleep.assert_called_once_with(expected)
+
+
+@pytest.mark.parametrize("header", [
+    "Thu, 31 Dec 2026 15:00:00 GMT",
+    "9" * 5000,
+])
+@patch("hubspot_client.fetch_company")
+def test_retry_excessive_http_delay(mock_fetch, header):
+    mock_fetch.side_effect = make_http_error(503, header)
+    mock_sleep = Mock()
+
+    with pytest.raises(requests.exceptions.HTTPError):
+        fetch_company_with_retry(
+            "123",
+            "fake-test-token",
+            sleep=mock_sleep,
+            now=lambda: datetime(
+                2026, 12, 31, 12, 0, 0,
+                tzinfo=timezone.utc
+            ),
+        )
+
+    assert mock_fetch.call_count == 1
+    mock_sleep.assert_not_called()
+
+
+@patch("hubspot_client.fetch_company")
+def test_retry_rate_limit_exhaustion(mock_fetch):
+    mock_fetch.side_effect = make_http_error(429, "5")
+    mock_sleep = Mock()
+
+    with pytest.raises(requests.exceptions.HTTPError):
+        fetch_company_with_retry(
+            "123",
+            "fake-test-token",
+            max_attempts=3,
+            sleep=mock_sleep,
+        )
+
+    assert mock_fetch.call_count == 3
+    assert mock_sleep.call_count == 2
+    assert [c.args[0] for c in mock_sleep.call_args_list] == [5, 5]
+
+
+@patch("hubspot_client.fetch_company")
+def test_retry_http_date_rounds_up(mock_fetch):
+    mock_fetch.side_effect = [
+        make_http_error(
+            429, "Thu, 31 Dec 2026 12:00:05 GMT"
+        ),
+        {"id": "123"},
+    ]
+    mock_sleep = Mock()
+
+    fetch_company_with_retry(
+        "123",
+        "fake-test-token",
+        sleep=mock_sleep,
+        now=lambda: datetime(
+            2026, 12, 31, 12, 0, 0, 250000,
+            tzinfo=timezone.utc
+        ),
+    )
+
+    mock_sleep.assert_called_once_with(5)
